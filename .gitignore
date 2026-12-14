@@ -1,0 +1,19 @@
+# Build output
+bin/
+obj/
+dist/
+*.exe
+*.dll
+*.pdb
+*.zip
+
+# Local databases (seed db is generated/shipped separately)
+*.db
+*.db-shm
+*.db-wal
+
+# NEVER commit licensing private keys
+*private-key*
+*FAISAL-ONLY*
+*.key
+*.pem

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PharmaPro — Activation Code Generator</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#E9F1ED;color:#12312B}
+  header{background:linear-gradient(90deg,#084A40,#0D7263);color:#fff;padding:16px 20px;display:flex;align-items:center;gap:14px}
+  .mark{width:44px;height:44px;background:#fff;color:#0A5C4F;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800}
+  header h1{font-size:21px;margin:0} header p{margin:2px 0 0;color:#BFE3D8;font-size:13px}
+  main{max-width:560px;margin:0 auto;padding:18px 14px 40px}
+  .card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 8px 28px rgba(8,74,64,.14);margin-bottom:16px}
+  h2{margin:0 0 6px;font-size:20px;color:#084A40} .sub{color:#5B726C;font-size:14px;margin:0 0 16px;line-height:1.5}
+  label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+  input,select,textarea{width:100%;padding:13px 14px;font-size:16px;border:1.5px solid #DCE8E2;border-radius:12px;background:#F0F7F3;color:#12312B}
+  input:focus,select:focus,textarea:focus{outline:2px solid #12917C;border-color:#12917C}
+  .mono{font-family:ui-monospace,Consolas,monospace;letter-spacing:.5px}
+  button{width:100%;padding:15px;font-size:16px;font-weight:800;border:0;border-radius:12px;background:#0D7263;color:#fff;cursor:pointer;margin-top:18px}
+  button:active{background:#084A40} button.ghost{background:#fff;color:#0A5C4F;border:1.5px solid #0D7263}
+  .err{background:#FDECEA;color:#8B1E14;border:1px solid #F3B8B0;padding:12px 14px;border-radius:12px;font-size:14px;margin-top:14px;display:none;line-height:1.5}
+  .ok{background:#E3F2EC;color:#084A40;border:1px solid #BFE3D8;padding:12px 14px;border-radius:12px;font-size:14px;margin-top:14px;display:none;line-height:1.5}
+  .codeout{word-break:break-all;background:#06332C;color:#BFE3D8;padding:16px;border-radius:12px;font-size:15px;line-height:1.7;margin-top:14px;display:none}
+  .hist{font-size:13.5px;border-top:1px solid #DCE8E2;padding:10px 0;line-height:1.55}
+  .hist b{color:#084A40} .hist .c{word-break:break-all;color:#5B726C;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+  .warn{background:#FDF0D3;border:1px solid #F0D48A;color:#8A5A08;padding:12px 14px;border-radius:12px;font-size:14px;line-height:1.55;margin-top:14px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="mark">+</div><div><h1>PharmaPro Admin</h1><p>Activation code generator — sirf FAISAL ke liye</p></div></header>
+<main>
+
+  <!-- SETUP (first run: no locked key yet) -->
+  <section id="setup" class="card hidden">
+    <h2>Pehli dafa setup</h2>
+    <p class="sub">Apni private key file wali <b>64-harf wali key</b> neeche paste karen aur apna
+    username + password chunen. Key aap ke password se lock ho kar isi phone mein save ho jayegi —
+    internet par kahin nahi jayegi.</p>
+    <label>Private key (64 harf)</label>
+    <textarea id="su-key" class="mono" rows="3" placeholder="pharmapro-FAISAL-ONLY-private-key.txt wali line"></textarea>
+    <label>Username</label>
+    <input id="su-user" autocomplete="username" placeholder="masalan: faisal">
+    <label>Password</label>
+    <input id="su-pass" type="password" autocomplete="new-password" placeholder="mazboot password rakhen">
+    <label>Password dobara</label>
+    <input id="su-pass2" type="password" autocomplete="new-password">
+    <button id="su-go">Setup Karen</button>
+    <div id="su-err" class="err"></div>
+    <div class="warn">⚠ Private key ka backup (Drive/email) lazmi rakhen. Key gum ho gayi to
+    purane saare activation codes bekaar ho jayenge.</div>
+  </section>
+
+  <!-- LOGIN -->
+  <section id="login" class="card hidden">
+    <h2>Login</h2>
+    <p class="sub">Activation code banane ke liye login karen.</p>
+    <label>Username</label>
+    <input id="li-user" autocomplete="username">
+    <label>Password</label>
+    <input id="li-pass" type="password" autocomplete="current-password">
+    <button id="li-go">Login</button>
+    <div id="li-err" class="err"></div>
+  </section>
+
+  <!-- GENERATOR -->
+  <section id="gen" class="hidden">
+    <div class="card">
+      <h2>Activation Code Banayen</h2>
+      <p class="sub">Customer ke software mein jo <b>PC Code</b> nazar ata hai, wo yahan likhen.</p>
+      <label>Customer ka PC Code</label>
+      <input id="g-pc" class="mono" placeholder="XXXX-XXXX-XXXX-XXXX" autocapitalize="characters">
+      <label>Duration</label>
+      <select id="g-dur">
+        <option value="lifetime" selected>Forever (Always) — hamesha ke liye</option>
+        <option value="1m">1 Mahina</option>
+        <option value="12m">1 Saal</option>
+        <option value="custom">Custom days (apni marzi ke din)</option>
+      </select>
+      <div id="g-days-wrap" class="hidden">
+        <label>Kitne din?</label>
+        <input id="g-days" type="number" min="1" max="36500" placeholder="masalan: 90">
+      </div>
+      <label>Customer / Pharmacy ka naam (note, ikhtiyari)</label>
+      <input id="g-note" placeholder="masalan: City Pharmacy, Lahore">
+      <button id="g-go">Code Banayen</button>
+      <div id="g-err" class="err"></div>
+      <div id="g-out" class="codeout mono"></div>
+      <button id="g-copy" class="ghost hidden">Code Copy Karen (WhatsApp ke liye)</button>
+      <div id="g-ok" class="ok"></div>
+    </div>
+
+    <div class="card">
+      <h2>History (isi phone par)</h2>
+      <p class="sub">Jo codes is phone se bane hain.</p>
+      <div id="hist"></div>
+    </div>
+
+    <div class="card">
+      <h2>Key Backup / Password</h2>
+      <p class="sub">Locked page download karke bhej den to yehi login har device par chalega.
+      Key backup file bhi download karke Drive/email par mehfooz rakhen.</p>
+      <button id="dl-page" class="ghost">Locked Page Download Karen</button>
+      <button id="dl-key" class="ghost">Key Backup Download Karen</button>
+      <button id="logout" class="ghost">Logout</button>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+/* PharmaPro activation-code generator.
+   Private key: AES-GCM-256 encrypted with a PBKDF2-SHA256 (210k rounds) key
+   derived from username+password. Plain key exists only in tab memory. */
+const PUBLIC_KEY_HEX = "c386e989f1df21210f82a7878ca5d54792c1ea51e9e9b9987c9e0fd7d5c2cc07";
+const EMBEDDED_BLOB = null; /*__BLOB__*/
+let seed = null; // Uint8Array(32), tab memory only
+
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+function hexToBytes(h){const b=new Uint8Array(h.length/2);for(let i=0;i<b.length;i++)b[i]=parseInt(h.substr(i*2,2),16);return b;}
+function bytesToHex(b){return [...b].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function b64(b){let s="";b.forEach(x=>s+=String.fromCharCode(x));return btoa(s);}
+function unb64(s){const t=atob(s),b=new Uint8Array(t.length);for(let i=0;i<t.length;i++)b[i]=t.charCodeAt(i);return b;}
+function showErr(id,msg){const e=$(id);e.textContent=msg;e.style.display=msg?"block":"none";}
+
+/* ---------- Ed25519 (pure JS BigInt, RFC 8032) ---------- */
+const P=(1n<<255n)-19n, L=(1n<<252n)+27742317777372353535851937790883648493n;
+const mod=a=>{const r=a%P;return r<0n?r+P:r;};
+const modInv=a=>{let e=P-2n,r=1n,x=mod(a);while(e>0n){if(e&1n)r=mod(r*x);x=mod(x*x);e>>=1n;}return r;};
+const D=mod(-121665n*modInv(121666n)), I=(()=>{let e=(P-1n)/4n,r=1n,x=2n;while(e>0n){if(e&1n)r=mod(r*x);x=mod(x*x);e>>=1n;}return r;})();
+function recoverX(y,sign){const yy=mod(y*y);const xx=mod((yy-1n)*modInv(mod(D*yy+1n)));
+  let e=(P+3n)/8n,x=1n,b=xx;while(e>0n){if(e&1n)x=mod(x*b);b=mod(b*b);e>>=1n;}
+  if(mod(x*x-xx)!==0n)x=mod(x*I); if(Number(x&1n)!==sign)x=P-x; return x;}
+function basePoint(){const y=mod(4n*modInv(5n));const x=recoverX(y,0);return{x,y,z:1n,t:mod(x*y)};}
+function ptAdd(p,q){const a=mod((p.y-p.x)*(q.y-q.x)),b=mod((p.y+p.x)*(q.y+q.x)),
+  c=mod(2n*D*p.t*q.t),d=mod(2n*p.z*q.z),e=mod(b-a),f=mod(d-c),g=mod(d+c),h=mod(b+a);
+  return{x:mod(e*f),y:mod(g*h),t:mod(e*h),z:mod(f*g)};}
+function scalarMult(p,s){let r={x:0n,y:1n,z:1n,t:0n},a=p;
+  while(s>0n){if(s&1n)r=ptAdd(r,a);a=ptAdd(a,a);s>>=1n;}return r;}
+function leToBig(b){let v=0n;for(let i=b.length-1;i>=0;i--)v=(v<<8n)|BigInt(b[i]);return v;}
+function bigToLe(v,len){const b=new Uint8Array(len);for(let i=0;i<len;i++){b[i]=Number(v&255n);v>>=8n;}return b;}
+function encodePoint(p){const zi=modInv(p.z),x=mod(p.x*zi),y=mod(p.y*zi);
+  const b=bigToLe(y,32);if(x&1n)b[31]|=0x80;return b;}
+async function sha512(...parts){let n=0;parts.forEach(p=>n+=p.length);
+  const buf=new Uint8Array(n);let o=0;parts.forEach(p=>{buf.set(p,o);o+=p.length;});
+  return new Uint8Array(await crypto.subtle.digest("SHA-512",buf));}
+async function expandSeed(s){const h=await sha512(s);const a=h.slice(0,32);
+  a[0]&=248;a[31]&=63;a[31]|=64;return{a:leToBig(a),prefix:h.slice(32)};}
+async function pubFromSeed(s){const{a}=await expandSeed(s);return encodePoint(scalarMult(basePoint(),a));}
+async function edSign(s,msg){const{a,prefix}=await expandSeed(s);
+  const pub=encodePoint(scalarMult(basePoint(),a));
+  const r=leToBig(await sha512(prefix,msg))%L;
+  const rEnc=encodePoint(scalarMult(basePoint(),r));
+  const k=leToBig(await sha512(rEnc,pub,msg))%L;
+  const sig=new Uint8Array(64);sig.set(rEnc,0);sig.set(bigToLe((r+k*a)%L,32),32);return sig;}
+function decodePoint(bytes){const sign=(bytes[31]&0x80)?1:0;const yb=bytes.slice();yb[31]&=0x7f;
+  const y=leToBig(yb);if(y>=P)return null;const x=recoverX(y,sign);
+  const yy=mod(y*y),xx=mod(x*x);if(mod(-xx+yy-1n-D*xx*yy)!==0n)return null;
+  return{x,y,z:1n,t:mod(x*y)};}
+async function edVerify(pub,msg,sig){if(sig.length!==64)return false;
+  const A=decodePoint(pub),rEnc=sig.slice(0,32),R=decodePoint(rEnc);
+  if(!A||!R)return false;const s=leToBig(sig.slice(32));if(s>=L)return false;
+  const k=leToBig(await sha512(rEnc,pub,msg))%L;
+  const left=scalarMult(basePoint(),s),right=ptAdd(R,scalarMult(A,k));
+  return mod(left.x*right.z-right.x*left.z)===0n&&mod(left.y*right.z-right.y*left.z)===0n;}
+
+/* ---------- Crockford base32 + code format (same as PharmaPro app) ---------- */
+const ALPHA="0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+function b32enc(data){let s="",buf=0,bits=0;for(const b of data){buf=(buf<<8)|b;bits+=8;
+  while(bits>=5){bits-=5;s+=ALPHA[(buf>>bits)&31];}}if(bits>0)s+=ALPHA[(buf<<(5-bits))&31];return s;}
+function b32dec(text){const out=[];let buf=0,bits=0;for(const ch of text){const v=ALPHA.indexOf(ch);
+  if(v<0)return null;buf=(buf<<5)|v;bits+=5;if(bits>=8){bits-=8;out.push((buf>>bits)&255);}}
+  return new Uint8Array(out);}
+function normalize(t){return (t||"").trim().toUpperCase().replace(/[- \t\r\n]/g,"")
+  .replace(/O/g,"0").replace(/[IL]/g,"1");}
+function group(s,n){return s.replace(new RegExp("(.{"+n+"})(?=.)","g"),"$1-");}
+function parsePcCode(t){const b=b32dec(normalize(t));return b&&b.length===10?b:null;}
+const EPOCH=Date.UTC(2020,0,1);
+async function issueCode(binding,expiryDate){
+  const payload=new Uint8Array(14);payload[0]=1;
+  const days=expiryDate?Math.round((expiryDate-EPOCH)/86400000):0xFFFFFF;
+  payload[1]=days&255;payload[2]=(days>>8)&255;payload[3]=(days>>16)&255;
+  payload.set(binding,4);
+  const prefix=enc.encode("PharmaPro-License-v1|");
+  const signed=new Uint8Array(prefix.length+14);signed.set(prefix);signed.set(payload,prefix.length);
+  const sig=await edSign(seed,signed);
+  const all=new Uint8Array(78);all.set(payload);all.set(sig,14);
+  return "PP1-"+group(b32enc(all),5);
+}
+async function verifyCode(code,binding){
+  let t=normalize(code);if(t.startsWith("PP1"))t=t.slice(3);
+  const all=b32dec(t);if(!all||all.length!==78)return false;
+  const payload=all.slice(0,14);
+  for(let i=0;i<10;i++)if(payload[4+i]!==binding[i])return false;
+  const prefix=enc.encode("PharmaPro-License-v1|");
+  const signed=new Uint8Array(prefix.length+14);signed.set(prefix);signed.set(payload,prefix.length);
+  return edVerify(hexToBytes(PUBLIC_KEY_HEX),signed,all.slice(14));
+}
+
+/* ---------- Locked key blob (PBKDF2 + AES-GCM) ---------- */
+async function deriveKey(user,pass,salt){
+  const base=await crypto.subtle.importKey("raw",enc.encode(user+"\n"+pass),"PBKDF2",false,["deriveKey"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:210000,hash:"SHA-256"},
+    base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+}
+async function lockSeed(user,pass,seedBytes){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await deriveKey(user,pass,salt);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},key,seedBytes));
+  return JSON.stringify({v:1,salt:b64(salt),iv:b64(iv),ct:b64(ct)});
+}
+async function unlockSeed(user,pass,blobJson){
+  const b=JSON.parse(blobJson);
+  const key=await deriveKey(user,pass,unb64(b.salt));
+  return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(b.iv)},key,unb64(b.ct)));
+}
+function currentBlob(){return localStorage.getItem("pp_blob")||EMBEDDED_BLOB;}
+
+/* ---------- UI flow ---------- */
+function show(id){["setup","login","gen"].forEach(x=>$(x).classList.toggle("hidden",x!==id));}
+function renderHistory(){
+  const h=JSON.parse(localStorage.getItem("pp_history")||"[]");
+  $("hist").innerHTML=h.length?h.map(e=>
+    `<div class="hist"><b>${e.note||"—"}</b> · ${e.dur} · expiry ${e.expiry}<br>`+
+    `PC: <span class="mono">${e.pc}</span> · ${e.date}<div class="c">${e.code}</div></div>`).join("")
+    :'<p class="sub">Abhi koi code nahi bana.</p>';
+}
+async function enterGen(){show("gen");renderHistory();}
+
+$("su-go").onclick=async()=>{
+  showErr("su-err","");
+  const keyHex=$("su-key").value.trim().toLowerCase().replace(/[^0-9a-f]/g,"");
+  const user=$("su-user").value.trim(),pass=$("su-pass").value,pass2=$("su-pass2").value;
+  if(keyHex.length!==64)return showErr("su-err","Private key 64 harf ki honi chahiye — file wali poori line paste karen.");
+  if(!user)return showErr("su-err","Username likhen.");
+  if(pass.length<6)return showErr("su-err","Password kam az kam 6 harf ka rakhen.");
+  if(pass!==pass2)return showErr("su-err","Dono password aik jaise nahi hain.");
+  const s=hexToBytes(keyHex);
+  const pub=bytesToHex(await pubFromSeed(s));
+  if(pub!==PUBLIC_KEY_HEX)return showErr("su-err","Ye key PharmaPro ki nahi hai (public key match nahi hui). Sahi file wali key paste karen.");
+  localStorage.setItem("pp_blob",await lockSeed(user,pass,s));
+  seed=s;await enterGen();
+  alert("Setup ho gaya! Ab neeche 'Locked Page Download' karke wo file bhej den,\ntaake yehi login har device par chale.");
+};
+$("li-go").onclick=async()=>{
+  showErr("li-err","");
+  try{
+    const s=await unlockSeed($("li-user").value.trim(),$("li-pass").value,currentBlob());
+    if(bytesToHex(await pubFromSeed(s))!==PUBLIC_KEY_HEX)throw 0;
+    seed=s;await enterGen();
+  }catch(e){showErr("li-err","Username ya password ghalat hai.");}
+};
+let lastCode="";
+$("g-go").onclick=async()=>{
+  showErr("g-err","");$("g-ok").style.display="none";
+  const binding=parsePcCode($("g-pc").value);
+  if(!binding)return showErr("g-err","PC Code ghalat hai — XXXX-XXXX-XXXX-XXXX jaisa hona chahiye.");
+  const dur=$("g-dur").value;let expiry=null,expiryText="Forever (Always)";
+  if(dur==="custom"){
+    const days=parseInt($("g-days").value,10);
+    if(!days||days<1||days>36500)return showErr("g-err","Dinon ki tadaad sahi likhen (1 se 36500 tak).");
+    const d=new Date();d.setDate(d.getDate()+days);
+    expiry=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+    expiryText=new Date(expiry).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})+" ("+days+" din)";
+  }else if(dur!=="lifetime"){const d=new Date();d.setMonth(d.getMonth()+(dur==="1m"?1:12));
+    expiry=Date.UTC(d.getFullYear(),d.getMonth(),d.getDate());
+    expiryText=new Date(expiry).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}
+  const code=await issueCode(binding,expiry);
+  if(!await verifyCode(code,binding))return showErr("g-err","Code self-verify fail — dobara koshish karen.");
+  lastCode=code;
+  $("g-out").textContent=code;$("g-out").style.display="block";
+  $("g-copy").classList.remove("hidden");
+  const ok=$("g-ok");ok.textContent="✓ Code tayyar hai — expiry: "+expiryText+". Copy karke customer ko WhatsApp kar den.";
+  ok.style.display="block";
+  const h=JSON.parse(localStorage.getItem("pp_history")||"[]");
+  h.unshift({date:new Date().toLocaleDateString("en-GB"),pc:$("g-pc").value.trim().toUpperCase(),
+    dur:dur==="1m"?"1 Mahina":dur==="12m"?"1 Saal":dur==="custom"?($("g-days").value+" din"):"Forever (Always)",expiry:expiryText,
+    note:$("g-note").value.trim(),code});
+  localStorage.setItem("pp_history",JSON.stringify(h.slice(0,200)));
+  renderHistory();
+};
+$("g-copy").onclick=async()=>{try{await navigator.clipboard.writeText(lastCode);
+  $("g-ok").textContent="✓ Code copy ho gaya — WhatsApp par paste kar den.";}catch(e){}};
+function download(name,text){const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/html"}));a.download=name;a.click();}
+$("dl-page").onclick=()=>{
+  const blob=currentBlob();if(!blob)return;
+  const html="<!DOCTYPE html>\n"+document.documentElement.outerHTML
+    .replace("const EMBEDDED_BLOB = null; /*__BLOB__*/",
+             "const EMBEDDED_BLOB = "+JSON.stringify(blob)+"; /*__BLOB__*/");
+  download("index.html",html);
+  alert("Locked page download ho gayi. Ye file bhej den — GitHub par lag jayegi,\nphir yehi username/password har device par chalega.");
+};
+$("dl-key").onclick=()=>{
+  if(!seed)return;
+  download("pharmapro-FAISAL-ONLY-private-key.txt",
+    "PharmaPro PRIVATE KEY — FAISAL ONLY — DO NOT SHARE\n"+
+    "Backup Drive/email par lazmi rakhen. Gum = purane codes bekaar.\n\n"+bytesToHex(seed)+"\n");
+};
+$("g-dur").onchange=()=>$("g-days-wrap").classList.toggle("hidden",$("g-dur").value!=="custom");
+$("logout").onclick=()=>{seed=null;location.reload();};
+
+show(currentBlob()?"login":"setup");
+</script>
+</body>
+</html>

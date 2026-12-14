@@ -1,0 +1,756 @@
+<Application x:Class="Pharmacy.App.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnExplicitShutdown">
+  <Application.Resources>
+
+    <!-- FAISAL theme: blue background + black combination (keys purane naam, rang naye) -->
+    <Color x:Key="Teal900">#04070F</Color>
+    <Color x:Key="Teal800">#0B1220</Color>
+    <Color x:Key="Teal700">#101B30</Color>
+    <Color x:Key="Teal600">#1D4ED8</Color>
+    <Color x:Key="Teal500">#2563EB</Color>
+    <Color x:Key="Mint100">#DBEAFE</Color>
+    <Color x:Key="Mint50">#2568C9</Color>
+    <!-- Row-card pehchan (FAISAL): selected row halki mint + teal kinara,
+         solid teal button se bilkul alag nazar aye. -->
+    <Color x:Key="RowSelected">#0B1220</Color>
+    <Color x:Key="RowSelectedLine">#FFFFFF</Color>
+    <Color x:Key="RowHoverLine">#8FB6F2</Color>
+    <Color x:Key="Bg">#174EA6</Color>
+    <Color x:Key="CardBg">#1E63D0</Color>
+    <Color x:Key="DarkInk">#0A1628</Color>
+    <Color x:Key="Ink">#FFFFFF</Color>
+    <Color x:Key="Muted">#E6F0FF</Color>
+    <Color x:Key="Line">#6FA0E8</Color>
+    <Color x:Key="AmberBg">#FDF0D3</Color>
+    <Color x:Key="AmberInk">#FFE08A</Color>
+    <Color x:Key="AmberLine">#F0D48A</Color>
+    <Color x:Key="Red">#FFB8A6</Color>
+    <!-- Ek hi palette har jagah (clean-UI round): ye rang pehle code mein
+         idhar-udhar hex likhe thay, ab sab yahin se ate hain. -->
+    <Color x:Key="MintBorder">#8FB6F2</Color>
+    <Color x:Key="MintHover">#BFDBFE</Color>
+    <Color x:Key="Hint">#64748B</Color>
+    <Color x:Key="Faint">#D6E6FF</Color>
+    <Color x:Key="DangerBg">#FDECEA</Color>
+    <Color x:Key="OnTealMuted">#A9C6F5</Color>
+    <Color x:Key="LabelInk">#EAF2FF</Color>
+
+    <SolidColorBrush x:Key="Teal900Brush" Color="{StaticResource Teal900}"/>
+    <SolidColorBrush x:Key="Teal800Brush" Color="{StaticResource Teal800}"/>
+    <SolidColorBrush x:Key="Teal700Brush" Color="{StaticResource Teal700}"/>
+    <SolidColorBrush x:Key="Teal600Brush" Color="{StaticResource Teal600}"/>
+    <SolidColorBrush x:Key="Teal500Brush" Color="{StaticResource Teal500}"/>
+    <SolidColorBrush x:Key="Mint100Brush" Color="{StaticResource Mint100}"/>
+    <SolidColorBrush x:Key="Mint50Brush" Color="{StaticResource Mint50}"/>
+    <SolidColorBrush x:Key="RowSelectedBrush" Color="{StaticResource RowSelected}"/>
+    <SolidColorBrush x:Key="RowSelectedLineBrush" Color="{StaticResource RowSelectedLine}"/>
+    <SolidColorBrush x:Key="RowHoverLineBrush" Color="{StaticResource RowHoverLine}"/>
+    <SolidColorBrush x:Key="BgBrush" Color="{StaticResource Bg}"/>
+    <SolidColorBrush x:Key="CardBgBrush" Color="{StaticResource CardBg}"/>
+    <SolidColorBrush x:Key="DarkInkBrush" Color="{StaticResource DarkInk}"/>
+    <SolidColorBrush x:Key="InkBrush" Color="{StaticResource Ink}"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource Muted}"/>
+    <SolidColorBrush x:Key="LineBrush" Color="{StaticResource Line}"/>
+    <SolidColorBrush x:Key="AmberBgBrush" Color="{StaticResource AmberBg}"/>
+    <SolidColorBrush x:Key="AmberInkBrush" Color="{StaticResource AmberInk}"/>
+    <SolidColorBrush x:Key="AmberLineBrush" Color="{StaticResource AmberLine}"/>
+    <SolidColorBrush x:Key="RedBrush" Color="{StaticResource Red}"/>
+    <SolidColorBrush x:Key="WhiteBrush" Color="White"/>
+    <SolidColorBrush x:Key="MintBorderBrush" Color="{StaticResource MintBorder}"/>
+    <SolidColorBrush x:Key="MintHoverBrush" Color="{StaticResource MintHover}"/>
+    <SolidColorBrush x:Key="HintBrush" Color="{StaticResource Hint}"/>
+    <SolidColorBrush x:Key="FaintBrush" Color="{StaticResource Faint}"/>
+    <SolidColorBrush x:Key="DangerBgBrush" Color="{StaticResource DangerBg}"/>
+    <SolidColorBrush x:Key="OnTealMutedBrush" Color="{StaticResource OnTealMuted}"/>
+    <SolidColorBrush x:Key="LabelInkBrush" Color="{StaticResource LabelInk}"/>
+
+    <FontFamily x:Key="AppFont">Segoe UI</FontFamily>
+
+    <Style TargetType="Window">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+      <Setter Property="Background" Value="{StaticResource BgBrush}"/>
+      <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+    </Style>
+    <Style TargetType="UserControl">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+    </Style>
+
+    <!-- Buttons -->
+    <Style x:Key="PrimaryBtn" TargetType="Button">
+      <Setter Property="Background" Value="{StaticResource Teal700Brush}"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Padding" Value="18,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="12"
+                    BorderBrush="Transparent" BorderThickness="2"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="TextAlignment" Value="Center"/>
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource Teal600Brush}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource Teal800Brush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="OutlineBtn" TargetType="Button" BasedOn="{StaticResource PrimaryBtn}">
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Foreground" Value="{StaticResource Teal700Brush}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="White" CornerRadius="12"
+                    BorderBrush="{StaticResource Teal600Brush}" BorderThickness="2"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="TextAlignment" Value="Center"/>
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="#DBEAFE"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource Mint100Brush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="GhostBtn" TargetType="Button" BasedOn="{StaticResource PrimaryBtn}">
+      <Setter Property="Background" Value="{StaticResource Mint100Brush}"/>
+      <Setter Property="Foreground" Value="{StaticResource Teal800Brush}"/>
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="Padding" Value="14,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10"
+                    BorderBrush="Transparent" BorderThickness="2"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="TextAlignment" Value="Center"/>
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource MintHoverBrush}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+                <!-- Press par background kala ho jata hai: text safed,
+                     warna gehra text kale par ghayab (FAISAL). -->
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="DangerBtn" TargetType="Button" BasedOn="{StaticResource GhostBtn}">
+      <Setter Property="Background" Value="{StaticResource DangerBgBrush}"/>
+      <Setter Property="Foreground" Value="#B42318"/>
+    </Style>
+
+
+    <!-- Alert/info chips (Billing): gol pill, apni border ke sath.
+         Pehle default square button template tha — baqi UI se alag lagta tha. -->
+    <Style x:Key="ChipBtn" TargetType="Button">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Padding" Value="12,5,12,6"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="999"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="TextAlignment" Value="Center"/>
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Opacity" Value="0.85"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Opacity" Value="0.7"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+
+    <!-- Top tabs (FAISAL): label centre, active = mint + neeche teal lakeer (code se). -->
+    <Style x:Key="NavBtn" TargetType="Button">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Padding" Value="12,7,12,7"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10,10,0,0"
+                    BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,3"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ContentPresenter.Resources>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                  </Style>
+                </ContentPresenter.Resources>
+              </ContentPresenter>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <!-- Halki background + gehra text: active tab ka gehra
+                     text gehre hover par ghayab ho jata tha. -->
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource MintHoverBrush}"/>
+                <Setter Property="Foreground" Value="{StaticResource Teal800Brush}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource Teal600Brush}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Chhota x (row hatayen): default Windows button chrome na aye,
+         hover par laal-ish, keyboard focus par saaf kinara. -->
+    <Style x:Key="IconBtn" TargetType="Button">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource FaintBrush}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="8"
+                    BorderBrush="Transparent" BorderThickness="2">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource DangerBgBrush}"/>
+                <!-- Halki laal background par gehra laal text;
+                     halka Red wahan ghayab ho jata tha (FAISAL). -->
+                <Setter Property="Foreground" Value="#B42318"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Opacity" Value="0.7"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource DangerBgBrush}"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                <Setter Property="Foreground" Value="#B42318"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Inputs -->
+    <Style TargetType="TextBox">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15.5"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="CaretBrush" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource Teal600Brush}"/>
+      <Setter Property="SelectionTextBrush" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
+      <Setter Property="HorizontalScrollBarVisibility" Value="Hidden"/>
+      <!-- Gol kinare (cards/buttons jese) — default chaukor dabba baqi
+           clean UI se alag lagta tha. -->
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="10" SnapsToDevicePixels="True">
+              <!-- ContentHost poora dabba bhare: warna chhote QTY/FREE
+                   boxes mein click sirf harf par lagta tha, focus hi
+                   nahi ata tha aur kuch likha nahi jata tha (FAISAL). -->
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                            VerticalAlignment="Stretch"
+                            HorizontalAlignment="Stretch"
+                            Focusable="False"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.55"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+        </Trigger>
+        <Trigger Property="IsReadOnly" Value="True">
+          <Setter Property="Background" Value="#DBEAFE"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style TargetType="PasswordBox">
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="CaretBrush" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource Teal600Brush}"/>
+      <Setter Property="SelectionTextBrush" Value="White"/>
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="PasswordBox">
+            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="10" SnapsToDevicePixels="True">
+              <!-- ContentHost poora dabba bhare: warna chhote QTY/FREE
+                   boxes mein click sirf harf par lagta tha, focus hi
+                   nahi ata tha aur kuch likha nahi jata tha (FAISAL). -->
+              <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                            VerticalAlignment="Stretch"
+                            HorizontalAlignment="Stretch"
+                            Focusable="False"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="bd" Property="Opacity" Value="0.55"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="IsKeyboardFocused" Value="True">
+          <Setter Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style TargetType="ComboBox">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15.5"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="Padding" Value="8,6"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <!-- Lambi list (supplier/party) popup ke andar scroll ho,
+           poori screen par na phailay. -->
+      <Setter Property="MaxDropDownHeight" Value="340"/>
+      <Style.Triggers>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+          <Setter Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter Property="Opacity" Value="0.55"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Dropdown ke andar wale naam (supplier/party/printer sab):
+         apna saaf style taake har naam pakka nazar aye — pehle
+         sirf ComboBox ka style tha, items Windows ke default par
+         thay aur khaali safed dabba lagta tha (FAISAL photo). -->
+    <Style TargetType="ComboBoxItem">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15.5"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="Padding" Value="12,9"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Setter Property="HorizontalContentAlignment" Value="Left"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                    SnapsToDevicePixels="True">
+              <ContentPresenter Margin="{TemplateBinding Padding}"
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                Content="{TemplateBinding Content}"
+                                ContentTemplate="{TemplateBinding ContentTemplate}"
+                                ContentTemplateSelector="{TemplateBinding ContentTemplateSelector}"
+                                ContentStringFormat="{TemplateBinding ContentStringFormat}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsHighlighted" Value="True">
+                <Setter TargetName="bd" Property="Background"
+                        Value="{StaticResource Mint100Brush}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <!-- Safed popup par halka Muted ghayab tha: gehra grey. -->
+                <Setter Property="Foreground" Value="{StaticResource HintBrush}"/>
+                <Setter Property="Opacity" Value="0.75"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="DatePicker">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15.5"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1.5"/>
+      <Setter Property="MinHeight" Value="40"/>
+      <Style.Triggers>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+          <Setter Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Calendar popup safed hai: text gehra pakka, warna blue
+         theme ka safed text wahan ghayab ho sakta tha. -->
+    <Style TargetType="Calendar">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style TargetType="CheckBox">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <!-- Label blue area par hai: safed text, gehra ghayab tha. -->
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+
+    <!-- Scrollbars kabhi nazar na ayen (FAISAL) — wheel/keys se scroll phir bhi hoga.
+         ScrollBar khud Collapsed hai taake ComboBox dropdown jaisi jagah par bhi
+         slider na aye, jahan ScrollViewer style nahi pohanchta. -->
+    <Style TargetType="ScrollBar">
+      <Setter Property="Visibility" Value="Collapsed"/>
+    </Style>
+    <Style TargetType="ScrollViewer">
+      <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
+      <Setter Property="HorizontalScrollBarVisibility" Value="Hidden"/>
+    </Style>
+    <Style TargetType="ListBox">
+      <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden"/>
+      <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Hidden"/>
+    </Style>
+
+    <!-- DataGrid: har record apna chhota sa card (FAISAL) — upar/neeche
+         spacing, apni border/pehchan, records mile hue na lagen.
+         Selected = halki mint + left teal kinara; solid teal button se
+         alag hai taake highlight button jaisi na lage. Ye shared style hai,
+         is liye Drafts/Previous/Medicines/Stock/Suppliers/Parties/Reports/
+         Users/dialogs sab ek hi family lagte hain. -->
+    <Style TargetType="DataGrid">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+      <!-- Soft background par safed row-cards saaf alag nazar ate hain. -->
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="RowHeight" Value="42"/>
+      <Setter Property="GridLinesVisibility" Value="None"/>
+      <Setter Property="SelectionMode" Value="Single"/>
+      <Setter Property="CanUserAddRows" Value="False"/>
+      <Setter Property="CanUserDeleteRows" Value="False"/>
+      <Setter Property="CanUserResizeRows" Value="False"/>
+      <Setter Property="CanUserSortColumns" Value="False"/>
+      <Setter Property="CanUserResizeColumns" Value="False"/>
+      <Setter Property="AutoGenerateColumns" Value="False"/>
+      <Setter Property="HeadersVisibility" Value="Column"/>
+      <Setter Property="VerticalScrollBarVisibility" Value="Hidden"/>
+      <Setter Property="HorizontalScrollBarVisibility" Value="Hidden"/>
+    </Style>
+    <!-- Header style key ke sath: code wale HeaderStyle is par BasedOn
+         hain, warna implicit style kho jata tha aur Windows ki halki
+         hover gradient par safed header text ghayab ho jata tha. -->
+    <Style x:Key="GridHeader" TargetType="DataGridColumnHeader">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="11,7,10,5"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridColumnHeader">
+            <Border x:Name="bd" Background="{TemplateBinding Background}"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="#2E74D8"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style TargetType="DataGridColumnHeader" BasedOn="{StaticResource GridHeader}"/>
+    <Style TargetType="DataGridCell">
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Style.Triggers>
+        <!-- Selection ka rang poori row-card par hai; cell apna rang na lagaye. -->
+        <Trigger Property="IsSelected" Value="True">
+          <Setter Property="Background" Value="Transparent"/>
+          <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+    <Style TargetType="DataGridRow">
+      <Setter Property="Background" Value="{StaticResource Mint50Brush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <!-- Upar/neeche chhoti si spacing (2+2, zyada nahi): har record alag card, mila hua nahi. -->
+      <Setter Property="Margin" Value="0,2,0,2"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="DataGridRow">
+            <Border x:Name="RowCard"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="12"
+                    SnapsToDevicePixels="True">
+              <Grid>
+                <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
+                                        SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                <!-- Left accent sirf selected row par; overlay hai taake
+                     columns header se idhar-udhar na hon. -->
+                <Border x:Name="Accent" Width="4" HorizontalAlignment="Left"
+                        Background="Transparent" CornerRadius="12,0,0,12"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                  <Condition Property="IsSelected" Value="False"/>
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="#2E74D8"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowHoverLineBrush}"/>
+              </MultiTrigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowSelectedLineBrush}"/>
+                <Setter TargetName="Accent" Property="Background"
+                        Value="{StaticResource Teal500Brush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Search suggestions bhi wahi row-card pehchan rakhen; default neeli
+         highlight button/system rang se milti thi. -->
+    <Style TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Background" Value="{StaticResource Mint50Brush}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Margin" Value="2,2,2,2"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="RowCard"
+                    Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="12"
+                    SnapsToDevicePixels="True">
+              <Grid>
+                <ContentPresenter Margin="{TemplateBinding Padding}"
+                                  HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalAlignment="Center"/>
+                <Border x:Name="Accent" Width="4" HorizontalAlignment="Left"
+                        Background="Transparent" CornerRadius="12,0,0,12"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <MultiTrigger>
+                <MultiTrigger.Conditions>
+                  <Condition Property="IsMouseOver" Value="True"/>
+                  <Condition Property="IsSelected" Value="False"/>
+                </MultiTrigger.Conditions>
+                <Setter Property="Background" Value="#2E74D8"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowHoverLineBrush}"/>
+              </MultiTrigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource RowSelectedLineBrush}"/>
+                <Setter TargetName="Accent" Property="Background"
+                        Value="{StaticResource Teal500Brush}"/>
+              </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="ToolTip">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="{StaticResource Teal900Brush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,6"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToolTip">
+            <Border Background="{TemplateBinding Background}" CornerRadius="9"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style TargetType="ContextMenu">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{StaticResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="4"/>
+    </Style>
+    <Style TargetType="MenuItem">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="14.5"/>
+      <Setter Property="Foreground" Value="{StaticResource DarkInkBrush}"/>
+      <Setter Property="Padding" Value="12,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Style.Triggers>
+        <Trigger Property="IsHighlighted" Value="True">
+          <Setter Property="Background" Value="{StaticResource Mint100Brush}"/>
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <!-- Safed menu par halka Muted ghayab tha: gehra grey. -->
+          <Setter Property="Foreground" Value="{StaticResource HintBrush}"/>
+          <Setter Property="Cursor" Value="Arrow"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style TargetType="ProgressBar">
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Foreground" Value="{StaticResource Teal600Brush}"/>
+      <Setter Property="Background" Value="{StaticResource Mint100Brush}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+  </Application.Resources>
+</Application>

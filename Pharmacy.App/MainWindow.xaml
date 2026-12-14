@@ -1,0 +1,8 @@
+<Window x:Class="Pharmacy.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MOOSApro" Width="1400" Height="860"
+        MinWidth="1024" MinHeight="640"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized">
+  <Grid x:Name="Root"/>
+</Window>
