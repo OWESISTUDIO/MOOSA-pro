@@ -225,14 +225,14 @@ namespace Pharmacy.App
             Background = Ui.Bg;
 
             var panel = new StackPanel { Margin = new Thickness(26, 22, 26, 22) };
-            panel.Children.Add(Ui.T("MOOSApro Activation", 22, true, Ui.White));
+            panel.Children.Add(Ui.T("MOOSApro Activation", 22, true, Ui.Ink));
             _status = Ui.T(LicenseGate.StatusText(LicenseGate.Current), 15, false, Ui.Ink, true);
             _status.Margin = new Thickness(0, 10, 0, 18);
             panel.Children.Add(_status);
 
             panel.Children.Add(Ui.T("Is computer ka PC Code:", 14, true, Ui.Muted));
             var pcRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
-            var pcText = Ui.T(MachineId.PcCode, 24, true, Ui.White);
+            var pcText = Ui.T(MachineId.PcCode, 24, true, Ui.Ink);
             pcText.FontFamily = new System.Windows.Media.FontFamily("Consolas");
             pcRow.Children.Add(pcText);
             var copy = Ui.Btn("Copy", "OutlineBtn");

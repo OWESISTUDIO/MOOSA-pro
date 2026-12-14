@@ -1323,6 +1323,73 @@ class Program
             try { File.Delete(path6); } catch { }
         }
 
+        DateTime? exp;
+        Check("month entry",ExpiryEntry.TryRead("0827",out exp) && exp==new DateTime(2027,8,31));
+        Check("leap month entry",ExpiryEntry.TryRead("02/2028",out exp) && exp==new DateTime(2028,2,29));
+        Check("preserve exact legacy date",ExpiryEntry.TryRead("18/09/2028",out exp) && ExpiryEntry.Display(exp)=="18/09/2028");
+        Check("bad month rejected",!ExpiryEntry.TryRead("1328",out exp));
+        string folder=Path.Combine(Path.GetTempPath(),"nordic-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string file=Path.Combine(folder,"live.db"),saved=Path.Combine(folder,"backup.db");
+        Func<string,System.Data.Common.DbConnection> connection=f=>new SqliteConnection("Data Source="+f+";Pooling=False");
+        try
+        {
+            bool failReopen=false;
+            using(var test=new PharmacyDb(file,()=>{ if(failReopen){ failReopen=false; throw new IOException("Simulated reopen failure"); } return connection(file); }))
+            {
+                long med=test.SaveMedicine(new Medicine { Name="Nordic mixed", UnitsPerPack=100,RetailRate=330 });
+                long sup=test.SaveSupplier(0,"Supply A","");
+                var row=new PurchaseLine { MedicineId=med,Name="Nordic mixed",UnitsPerPack=100,Qty=2,IsBox=true,
+                    FreeQty=1,ExtraLoose=10,FreeLooseQty=5,BatchNo="AB",Expiry=DateTime.Today.AddDays(40),CostRate=280.50m };
+                var rows=new List<PurchaseLine>{row};
+                test.SetSetting("pending","recover me");
+                long id=test.RecordPurchase(sup,rows,0,0,0,"pending");
+                Check("clear autosave atomically",test.GetSetting("pending","none")=="");
+                var pur=test.GetPurchase(id);
+                Eq("mixed purchase gross",589.05m,pur.Total);
+                Check("mixed purchase stock",test.StockOf(med)==315);
+                Check("mixed purchase reloaded",pur.Lines[0].FreeUnits==105 && pur.Lines[0].PaidUnits==210);
+                var tp=test.PurchaseRateHistory(med,1)[0];
+                Check("mixed TP history",tp.ExtraLoose==10 && tp.FreeLooseQty==5);
+                Check("duplicate same day",test.SimilarPurchase(sup,rows,DateTime.Today)==id);
+                Check("different day",test.SimilarPurchase(sup,rows,DateTime.Today.AddDays(-1))==0);
+                row.BatchNo="CD";
+                Check("different batch",test.SimilarPurchase(sup,rows,DateTime.Today)==0);
+                row.BatchNo="AB";
+                var listed=test.ReturnList(DateTime.Today.AddDays(60));
+                Check("expiry supplier and value",listed.Count==1 && listed[0].Supplier=="Supply A" && listed[0].Units==315 && listed[0].Cost>0);
+                Check("expiry outside range",test.ReturnList(DateTime.Today.AddDays(20)).Count==0);
+                var sale=new List<BillLine>{new BillLine { Name="Nordic mixed",MedicineId=med,PackQty=1,LooseQty=2,
+                    FreeQty=1,FreeLooseQty=3,UnitsPerPack=100,Rate=330m }};
+                test.SaveDraft(0,BillType.WalkIn,"Test",null,0,sale);
+                Check("mixed draft",test.ListDrafts()[0].Lines[0].UnitsOut==205);
+                var bill=test.SaveBill(BillType.WalkIn,"Test",null,"Admin",sale,0,0,false,500m,336.6m);
+                Eq("mixed free not charged",336.60m,bill.Total);
+                Check("mixed deducted",test.StockOf(med)==110 && test.GetBill(bill.Id).Lines[0].FreeLooseQty==3);
+                bool blocked=false;
+                try { test.UpdatePurchase(id,sup,rows,0,0); } catch(InvalidOperationException) { blocked=true; }
+                Check("sold batch edit blocked",blocked && test.StockOf(med)==110);
+                blocked=false;
+                try { test.DeletePurchase(id); } catch(InvalidOperationException) { blocked=true; }
+                Check("sold batch delete rolled back",blocked && test.GetPurchase(id)!=null && test.StockOf(med)==110);
+                test.SalesReturn(bill.Id,"test");
+                Check("mixed return restores stock",test.StockOf(med)==315);
+                test.FlushBackup(); File.Copy(file,saved);
+                test.DeletePurchase(id);
+                Check("purchase delete after return",test.StockOf(med)==0);
+                string bad=Path.Combine(folder,"bad.db");
+                File.WriteAllText(bad,"invalid backup");
+                blocked=false;
+                try { test.RestoreChecked(bad,connection); } catch(Exception) { blocked=true; }
+                Check("invalid backup leaves db usable",blocked && test.StockOf(med)==0);
+                failReopen=true; blocked=false;
+                try { test.RestoreChecked(saved,connection); } catch(IOException) { blocked=true; }
+                Check("failed reopen rolls back restored file",blocked && test.StockOf(med)==0);
+                var safety=test.RestoreChecked(saved,connection);
+                Check("valid restore and safety copy",File.Exists(safety) && test.StockOf(med)==315);
+            }
+        }
+        finally { Directory.Delete(folder,true); }
         Console.WriteLine("== " + passed + " passed, " + failed + " failed ==");
         return failed == 0 ? 0 : 1;
     }

@@ -6,36 +6,36 @@
 
     <!-- FAISAL theme: blue background + black combination (keys purane naam, rang naye) -->
     <Color x:Key="Teal900">#04070F</Color>
-    <Color x:Key="Teal800">#0B1220</Color>
-    <Color x:Key="Teal700">#101B30</Color>
-    <Color x:Key="Teal600">#1D4ED8</Color>
+    <Color x:Key="Teal800">#092B51</Color>
+    <Color x:Key="Teal700">#006681</Color>
+    <Color x:Key="Teal600">#1555B5</Color>
     <Color x:Key="Teal500">#2563EB</Color>
-    <Color x:Key="Mint100">#DBEAFE</Color>
-    <Color x:Key="Mint50">#2568C9</Color>
+    <Color x:Key="Mint100">#D5EAFE</Color>
+    <Color x:Key="Mint50">#F8FBFF</Color>
     <!-- Row-card pehchan (FAISAL): selected row halki mint + teal kinara,
          solid teal button se bilkul alag nazar aye. -->
-    <Color x:Key="RowSelected">#0B1220</Color>
-    <Color x:Key="RowSelectedLine">#FFFFFF</Color>
+    <Color x:Key="RowSelected">#C6EBFF</Color>
+    <Color x:Key="RowSelectedLine">#2882D5</Color>
     <Color x:Key="RowHoverLine">#8FB6F2</Color>
-    <Color x:Key="Bg">#174EA6</Color>
-    <Color x:Key="CardBg">#1E63D0</Color>
+    <Color x:Key="Bg">#BDD9F2</Color>
+    <Color x:Key="CardBg">#EFF7FF</Color>
     <Color x:Key="DarkInk">#0A1628</Color>
-    <Color x:Key="Ink">#FFFFFF</Color>
-    <Color x:Key="Muted">#E6F0FF</Color>
-    <Color x:Key="Line">#6FA0E8</Color>
+    <Color x:Key="Ink">#102842</Color>
+    <Color x:Key="Muted">#425D76</Color>
+    <Color x:Key="Line">#B0CAE2</Color>
     <Color x:Key="AmberBg">#FDF0D3</Color>
-    <Color x:Key="AmberInk">#FFE08A</Color>
+    <Color x:Key="AmberInk">#874900</Color>
     <Color x:Key="AmberLine">#F0D48A</Color>
-    <Color x:Key="Red">#FFB8A6</Color>
+    <Color x:Key="Red">#B42318</Color>
     <!-- Ek hi palette har jagah (clean-UI round): ye rang pehle code mein
          idhar-udhar hex likhe thay, ab sab yahin se ate hain. -->
     <Color x:Key="MintBorder">#8FB6F2</Color>
     <Color x:Key="MintHover">#BFDBFE</Color>
     <Color x:Key="Hint">#64748B</Color>
-    <Color x:Key="Faint">#D6E6FF</Color>
+    <Color x:Key="Faint">#476581</Color>
     <Color x:Key="DangerBg">#FDECEA</Color>
     <Color x:Key="OnTealMuted">#A9C6F5</Color>
-    <Color x:Key="LabelInk">#EAF2FF</Color>
+    <Color x:Key="LabelInk">#294867</Color>
 
     <SolidColorBrush x:Key="Teal900Brush" Color="{StaticResource Teal900}"/>
     <SolidColorBrush x:Key="Teal800Brush" Color="{StaticResource Teal800}"/>
@@ -69,12 +69,17 @@
     <FontFamily x:Key="AppFont">Segoe UI</FontFamily>
 
     <Style TargetType="Window">
+      <Setter Property="UseLayoutRounding" Value="True"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
       <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
       <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
       <Setter Property="Background" Value="{StaticResource BgBrush}"/>
       <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
     </Style>
     <Style TargetType="UserControl">
+      <Setter Property="UseLayoutRounding" Value="True"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
       <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
       <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
     </Style>
@@ -85,13 +90,13 @@
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Padding" Value="18,10"/>
+      <Setter Property="Padding" Value="14,7"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="12"
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9"
                     BorderBrush="Transparent" BorderThickness="2"
                     Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -128,7 +133,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" Background="White" CornerRadius="12"
+            <Border x:Name="bd" Background="White" CornerRadius="9"
                     BorderBrush="{StaticResource Teal600Brush}" BorderThickness="2"
                     Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -184,7 +189,7 @@
                 <Setter TargetName="bd" Property="Background" Value="{StaticResource MintHoverBrush}"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="bd" Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+                <Setter TargetName="bd" Property="Background" Value="#164575"/>
                 <!-- Press par background kala ho jata hai: text safed,
                      warna gehra text kale par ghayab (FAISAL). -->
                 <Setter Property="Foreground" Value="White"/>
@@ -259,7 +264,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="10,10,0,0"
+            <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="7"
                     BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,3"
                     Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -546,7 +551,7 @@
       <!-- Soft background par safed row-cards saaf alag nazar ate hain. -->
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="RowHeight" Value="42"/>
+      <Setter Property="MinRowHeight" Value="42"/>
       <Setter Property="GridLinesVisibility" Value="None"/>
       <Setter Property="SelectionMode" Value="Single"/>
       <Setter Property="CanUserAddRows" Value="False"/>
@@ -563,7 +568,7 @@
          hain, warna implicit style kho jata tha aur Windows ki halki
          hover gradient par safed header text ghayab ho jata tha. -->
     <Style x:Key="GridHeader" TargetType="DataGridColumnHeader">
-      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Background" Value="#285D87"/>
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="FontSize" Value="13"/>
@@ -582,7 +587,7 @@
                 <Setter TargetName="bd" Property="Background" Value="#2E74D8"/>
               </Trigger>
               <Trigger Property="IsPressed" Value="True">
-                <Setter TargetName="bd" Property="Background" Value="{StaticResource RowSelectedBrush}"/>
+                <Setter TargetName="bd" Property="Background" Value="#144368"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -617,7 +622,7 @@
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="12"
+                    CornerRadius="9"
                     SnapsToDevicePixels="True">
               <Grid>
                 <DataGridCellsPresenter ItemsPanel="{TemplateBinding ItemsPanel}"
@@ -634,7 +639,7 @@
                   <Condition Property="IsMouseOver" Value="True"/>
                   <Condition Property="IsSelected" Value="False"/>
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="#2E74D8"/>
+                <Setter Property="Background" Value="#DEEFFD"/>
                 <Setter Property="BorderBrush" Value="{StaticResource RowHoverLineBrush}"/>
               </MultiTrigger>
               <Trigger Property="IsSelected" Value="True">
@@ -667,7 +672,7 @@
                     Background="{TemplateBinding Background}"
                     BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="12"
+                    CornerRadius="9"
                     SnapsToDevicePixels="True">
               <Grid>
                 <ContentPresenter Margin="{TemplateBinding Padding}"
@@ -683,7 +688,7 @@
                   <Condition Property="IsMouseOver" Value="True"/>
                   <Condition Property="IsSelected" Value="False"/>
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="#2E74D8"/>
+                <Setter Property="Background" Value="#DEEFFD"/>
                 <Setter Property="BorderBrush" Value="{StaticResource RowHoverLineBrush}"/>
               </MultiTrigger>
               <Trigger Property="IsSelected" Value="True">

@@ -87,6 +87,10 @@ namespace Pharmacy.App
             DataFolder = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "PharmaPro");
+#if NORDIC_PREVIEW
+            DataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "MOOSApro-Nordic-Preview");
+#endif
             Directory.CreateDirectory(DataFolder);
             DbPath = Path.Combine(DataFolder, "pharmacy.db");
 
@@ -107,7 +111,9 @@ namespace Pharmacy.App
             {
                 return new SQLiteConnection("Data Source=" + path + ";Version=3;");
             });
+#if NORDIC_PREVIEW
             if (fresh) Db.SeedIfEmpty();
+#endif
         }
 
         // Roz ka auto-backup Documents\MOOSApro Backup mein (aakhri
@@ -118,7 +124,11 @@ namespace Pharmacy.App
             {
                 return Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+#if NORDIC_PREVIEW
+                    "MOOSApro Nordic Preview Backup");
+#else
                     "MOOSApro Backup");
+#endif
             }
         }
 
@@ -126,7 +136,7 @@ namespace Pharmacy.App
         {
             try
             {
-                Db.Checkpoint();
+                Db.FlushBackup();
                 AutoBackup.EnsureDailyBackup(DbPath, AutoBackupFolder, DateTime.Today);
             }
             catch (Exception ex) { Ui.LogError(ex); }

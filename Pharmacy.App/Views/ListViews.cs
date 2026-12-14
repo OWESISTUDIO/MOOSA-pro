@@ -13,7 +13,7 @@ namespace Pharmacy.App.Views
         public static DockPanel Page(string title, string subtitle)
         {
             var page = new DockPanel { Margin = new Thickness(16, 12, 16, 10) };
-            var head = Ui.Col(Ui.T(title, 23, true, Ui.White),
+            var head = Ui.Col(Ui.T(title, 23, true, Ui.Ink),
                 Ui.T(subtitle, 13.5, false, Ui.Muted, true));
             head.Margin = new Thickness(2, 0, 0, 10);
             DockPanel.SetDock(head, Dock.Top);
@@ -370,7 +370,7 @@ namespace Pharmacy.App.Views
             var searchBox = Ui.SearchBox("Dawai ka naam, formula ya barcode likhen…", 420, out _search);
             var debounced = Ui.Debounce(120, Refresh);
             _search.TextChanged += delegate { debounced(); };
-            _count = Ui.T("", 14.5, true, Ui.White);
+            _count = Ui.T("", 14.5, true, Ui.Ink);
             _count.Margin = new Thickness(14, 0, 0, 0);
             var leftBar = Ui.Row(searchBox, _count);
 
@@ -402,6 +402,7 @@ namespace Pharmacy.App.Views
             AddChip(chips, "expiry", "! Expiry Qareeb");
             AddChip(chips, "expired", "Expired");
             AddChip(chips, "nostock", "Stock Nahi");
+            if(App.IsAdmin) { var returns=Ui.Btn("Return List","OutlineBtn"); returns.Click+=delegate { ReturnList.Show(); }; chips.Children.Add(returns); }
             DockPanel.SetDock(chips, Dock.Top);
             page.Children.Add(chips);
 
@@ -422,7 +423,7 @@ namespace Pharmacy.App.Views
                 ExpiryCol()
             };
             if (App.IsAdmin)
-                cols.Add(Ui.ActionsCol(264,
+                cols.Add(Ui.ActionsCol(250,
                     new Ui.RowAction("View", "GhostBtn",
                         delegate(object vm) { var v = vm as MedicineVm; if (v != null) OpenDialog(v.M, true); }),
                     new Ui.RowAction("Edit", "OutlineBtn",
@@ -438,7 +439,7 @@ namespace Pharmacy.App.Views
                     new Ui.RowAction("Stock", "OutlineBtn",
                         delegate(object vm) { var v = vm as MedicineVm; if (v != null) OpenStock(v.M); })));
             _grid = Ui.Grid(cols.ToArray());
-            _grid.RowHeight = 54; // do-line naam wali row, saans ke sath
+            _grid.MinRowHeight = 54; // do-line naam wali row, saans ke sath
             _grid.MouseDoubleClick += delegate
             {
                 var vm = _grid.SelectedItem as MedicineVm;
@@ -483,7 +484,7 @@ namespace Pharmacy.App.Views
             name.SetValue(TextBlock.FontSizeProperty, 15.0);
             name.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
             name.SetValue(TextBlock.ForegroundProperty, Ui.Ink);
-            name.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            name.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
             name.SetBinding(FrameworkElement.ToolTipProperty, new System.Windows.Data.Binding("Name"));
             panel.AppendChild(name);
             var sub = new FrameworkElementFactory(typeof(TextBlock));
@@ -491,14 +492,14 @@ namespace Pharmacy.App.Views
             sub.SetBinding(UIElement.VisibilityProperty, new System.Windows.Data.Binding("SubVisibility"));
             sub.SetValue(TextBlock.FontSizeProperty, 12.0);
             sub.SetValue(TextBlock.ForegroundProperty, Ui.Muted);
-            sub.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            sub.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
             sub.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 1, 0, 0));
             panel.AppendChild(sub);
             return new DataGridTemplateColumn
             {
                 Header = "Medicine",
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 200,
+                MinWidth = 170,
                 CellTemplate = new DataTemplate { VisualTree = panel }
             };
         }
@@ -526,7 +527,7 @@ namespace Pharmacy.App.Views
             var col = new DataGridTemplateColumn
             {
                 Header = header,
-                Width = new DataGridLength(118),
+                Width = new DataGridLength(106),
                 CellTemplate = new DataTemplate { VisualTree = panel }
             };
             var hs = new Style(typeof(DataGridColumnHeader));
@@ -558,7 +559,7 @@ namespace Pharmacy.App.Views
             var col = new DataGridTemplateColumn
             {
                 Header = "Stock",
-                Width = new DataGridLength(112),
+                Width = new DataGridLength(102),
                 CellTemplate = new DataTemplate { VisualTree = pill }
             };
             var hs = new Style(typeof(DataGridColumnHeader));
@@ -577,11 +578,11 @@ namespace Pharmacy.App.Views
             text.SetValue(TextBlock.FontSizeProperty, 13.5);
             text.SetValue(TextBlock.FontWeightProperty, FontWeights.Bold);
             text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-            text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+            text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
             return new DataGridTemplateColumn
             {
                 Header = "Nearest Expiry",
-                Width = new DataGridLength(152),
+                Width = new DataGridLength(139),
                 CellTemplate = new DataTemplate { VisualTree = text }
             };
         }
@@ -681,7 +682,7 @@ namespace Pharmacy.App.Views
 
             var panel = new StackPanel();
             panel.Children.Add(Ui.T(Ui.CleanDisplay(full.Name, "(naam nahi)"),
-                20, true, Ui.White, true));
+                20, true, Ui.Ink, true));
             var sub = Ui.T("Stock: " + full.StockUnits + " units" +
                 (string.IsNullOrEmpty(full.Pack) ? "" : "  ·  Pack: " + full.Pack) +
                 "  ·  1 pack = " + Math.Max(1, full.UnitsPerPack) + " loose",
@@ -692,11 +693,11 @@ namespace Pharmacy.App.Views
             // Kitna maal hai, kahan ja raha hai — poori detail
             // (FAISAL): kul aya / kul gaya / mojooda stock, phir har
             // movement ki line balance ke sath.
-            var summary = Ui.T("", 15, true, Ui.White, true);
+            var summary = Ui.T("", 15, true, Ui.Ink, true);
             summary.Margin = new Thickness(0, 0, 0, 8);
             panel.Children.Add(summary);
 
-            var moveHead = Ui.T("Stock History — kab aya, kahan gaya", 15, true, Ui.White);
+            var moveHead = Ui.T("Stock History — kab aya, kahan gaya", 15, true, Ui.Ink);
             moveHead.Margin = new Thickness(0, 0, 0, 6);
             panel.Children.Add(moveHead);
             var moveGrid = Ui.Grid(
@@ -712,7 +713,7 @@ namespace Pharmacy.App.Views
             moveCard.Margin = new Thickness(0, 0, 0, 12);
             panel.Children.Add(moveCard);
 
-            var batchHead = Ui.T("Batches (expiry ke hisaab se)", 15, true, Ui.White);
+            var batchHead = Ui.T("Batches (expiry ke hisaab se)", 15, true, Ui.Ink);
             batchHead.Margin = new Thickness(0, 0, 0, 6);
             panel.Children.Add(batchHead);
             var batchGrid = Ui.Grid(
@@ -860,9 +861,9 @@ namespace Pharmacy.App.Views
             var panel = new StackPanel();
             var title = Ui.T(adding ? "New Medicine"
                     : (readOnly ? "Medicine Details" : "Medicine Edit"),
-                20, true, Ui.White, true);
+                20, true, Ui.Ink, true);
             panel.Children.Add(title);
-            var status = Ui.T("", 14, true, Ui.White, true);
+            var status = Ui.T("", 14, true, Ui.Ink, true);
             status.Margin = new Thickness(0, 4, 0, 0);
             status.Visibility = Visibility.Collapsed;
             panel.Children.Add(status);
@@ -921,7 +922,7 @@ namespace Pharmacy.App.Views
                 }));
             // TP setup live (FAISAL): Retail, TP/loose, TP% — rate
             // badalte hi TP% khud hisaab ho jata hai.
-            var tpLine = Ui.T("", 15, true, Ui.White, true);
+            var tpLine = Ui.T("", 15, true, Ui.Ink, true);
             tpLine.Margin = new Thickness(2, 0, 0, 10);
             panel.Children.Add(tpLine);
             Action refreshTp = delegate
@@ -985,7 +986,7 @@ namespace Pharmacy.App.Views
                 summary.Children.Add(Ui.T("Stock: " + full.StockUnits + " units" +
                     "  ·  Nearest expiry: " +
                     (full.NearestExpiry.HasValue ? full.NearestExpiry.Value.ToString("dd MMM yyyy") : "—"),
-                    14.5, true, Ui.White, true));
+                    14.5, true, Ui.Ink, true));
                 if (lines.Count == 0)
                     summary.Children.Add(Ui.T("Stock record nahi hai.", 13.5, false, Ui.Muted));
                 else
@@ -1203,7 +1204,7 @@ namespace Pharmacy.App.Views
             int savedCount = 0;
 
             var panel = new StackPanel();
-            panel.Children.Add(Ui.T("Opening Stock", 20, true, Ui.White, true));
+            panel.Children.Add(Ui.T("Opening Stock", 20, true, Ui.Ink, true));
             var hint = Ui.T("Dawai search karen, pack/loose qty aur expiry likhen, Enter dabate jayen — " +
                 "aakhri khaane par Enter se save ho kar agli dawai ke liye tayar ho jayega.",
                 13.5, false, Ui.Muted, true);
@@ -1215,7 +1216,7 @@ namespace Pharmacy.App.Views
             picker.RateText = delegate(Medicine m) { return Ui.TpText(m) + "  ·  Stock: " + m.StockUnits; };
             panel.Children.Add(picker);
 
-            var selectedLabel = Ui.T("Pehle dawai chunen.", 14.5, true, Ui.White, true);
+            var selectedLabel = Ui.T("Pehle dawai chunen.", 14.5, true, Ui.Ink, true);
             selectedLabel.Margin = new Thickness(2, 10, 0, 8);
             panel.Children.Add(selectedLabel);
 
@@ -1247,7 +1248,7 @@ namespace Pharmacy.App.Views
             row2.Children.Add(costField);
             panel.Children.Add(row2);
 
-            var status = Ui.T("", 14, true, Ui.White, true);
+            var status = Ui.T("", 14, true, Ui.Ink, true);
             status.Margin = new Thickness(2, 10, 0, 0);
             status.Visibility = Visibility.Collapsed;
             panel.Children.Add(status);

@@ -117,7 +117,7 @@ namespace Pharmacy.Core
         // SeaSoft "Free" column (FAISAL): bonus pack muft diye jate hain —
         // amount 0, lekin stock se kat-te hain aur cost profit mein jati
         // hai. Bill par "+1 free" likha ata hai.
-        public int FreeQty;           // muft pack/dabbe
+        public int FreeQty; public int FreeLooseQty;           // muft pack/dabbe
         public int UnitsPerPack = 1;
         public decimal Rate;          // pack rate (per dabba)
         public decimal DiscountPct;   // per-item discount 1 (FAISAL: do fields)
@@ -153,7 +153,7 @@ namespace Pharmacy.Core
         // tax sirf paid (UnitsSold) par rehta hai.
         public int UnitsOut
         {
-            get { return UnitsSold + FreeQty * Math.Max(1, UnitsPerPack); }
+            get { return checked(UnitsSold + FreeQty * Math.Max(1, UnitsPerPack) + FreeLooseQty); }
         }
         public decimal UnitRate
         {
@@ -191,6 +191,7 @@ namespace Pharmacy.Core
                 else s = "";
                 if (FreeQty > 0)
                     s = (s.Length > 0 ? s + " " : "") + "+" + FreeQty + " free";
+                if (FreeLooseQty > 0) s += " +" + FreeLooseQty + " loose free";
                 return s.Length > 0 ? s : "0 loose";
             }
         }
@@ -208,6 +209,7 @@ namespace Pharmacy.Core
         {
             get
             {
+                if (FreeLooseQty > 0) return PrintQty + "+" + (UnitsOut - UnitsSold);
                 return FreeQty > 0
                     ? PrintQty + "+" + FreeQty
                     : PrintQty.ToString();
@@ -414,7 +416,7 @@ namespace Pharmacy.Core
     public class RateHistoryRow
     {
         public DateTime Date; public long BillNo;
-        public int PackQty; public int LooseQty; public int FreeQty;
+        public int PackQty; public int LooseQty; public int FreeQty; public int FreeLooseQty;
         public int Qty { get { return PackQty > 0 ? PackQty : LooseQty; } }
         public bool IsBox { get { return PackQty > 0 && LooseQty == 0; } }
         public string QtyText
@@ -428,6 +430,7 @@ namespace Pharmacy.Core
                 else s = "";
                 if (FreeQty > 0)
                     s = (s.Length > 0 ? s + " " : "") + "+" + FreeQty + " free";
+                if (FreeLooseQty > 0) s += " +" + FreeLooseQty + " loose free";
                 return s.Length > 0 ? s : "0 loose";
             }
         }
@@ -440,7 +443,11 @@ namespace Pharmacy.Core
     {
         public DateTime Date; public long PurchaseId;
         public string SupplierName;
-        public int Qty; public bool IsBox; public int FreeQty;
+        public int Qty; public bool IsBox; public int FreeQty; public int FreeLooseQty;
+        public int ExtraLoose;
+        public string PaidText { get { return Qty + (IsBox ? " dabba" : " loose") + (ExtraLoose > 0 ? " + " + ExtraLoose + " loose" : ""); } }
+        public string BonusText { get { return (FreeQty > 0 ? FreeQty + (IsBox ? " dabba" : " loose") : "") +
+            (FreeLooseQty > 0 ? (FreeQty > 0 ? " + " : "") + FreeLooseQty + " loose" : ""); } }
         public int UnitsPerPack = 1;
         public decimal CostRate;        // per dabba (IsBox) ya per loose
         public decimal DiscountPct;     // per-item discount 1 %
@@ -468,6 +475,7 @@ namespace Pharmacy.Core
         {
             get
             {
+                if (ExtraLoose > 0 || FreeLooseQty > 0) return PaidText + (BonusText == "" ? "" : " + " + BonusText + " free");
                 string s = Qty + (IsBox ? " dabba" : " loose");
                 if (FreeQty > 0) s += " +" + FreeQty + " free";
                 return s;
@@ -489,7 +497,11 @@ namespace Pharmacy.Core
         // Product ID (FAISAL invoice): dawai ka code, purchase par
         // snapshot — baad mein code badle to purani purchase waisi rahe.
         public string ProductCode;
-        public int Qty; public bool IsBox; public int FreeQty;
+        public int Qty; public bool IsBox; public int FreeQty; public int FreeLooseQty;
+        public int ExtraLoose;
+        public string PaidText { get { return Qty + (IsBox ? " dabba" : " loose") + (ExtraLoose > 0 ? " + " + ExtraLoose + " loose" : ""); } }
+        public string BonusText { get { return (FreeQty > 0 ? FreeQty + (IsBox ? " dabba" : " loose") : "") +
+            (FreeLooseQty > 0 ? (FreeQty > 0 ? " + " : "") + FreeLooseQty + " loose" : ""); } }
         public int UnitsPerPack = 1;
         public decimal CostRate;      // per dabba (IsBox) ya per loose
         public decimal DiscountPct;   // per-item discount 1 %
@@ -500,10 +512,10 @@ namespace Pharmacy.Core
         public string BatchNo; public DateTime? Expiry;
         public long BatchId;          // stock batch jo is line se bana
 
-        public int PaidUnits { get { return Qty * (IsBox ? Math.Max(1, UnitsPerPack) : 1); } }
-        public int FreeUnits { get { return FreeQty * (IsBox ? Math.Max(1, UnitsPerPack) : 1); } }
-        public int TotalUnits { get { return PaidUnits + FreeUnits; } }
-        public decimal Gross { get { return Money.Round(Qty * CostRate); } }
+        public int PaidUnits { get { return checked(Qty * (IsBox ? Math.Max(1, UnitsPerPack) : 1) + ExtraLoose); } }
+        public int FreeUnits { get { return checked(FreeQty * (IsBox ? Math.Max(1, UnitsPerPack) : 1) + FreeLooseQty); } }
+        public int TotalUnits { get { return checked(PaidUnits + FreeUnits); } }
+        public decimal Gross { get { return Money.Round(Qty * CostRate + ExtraLoose * CostRate / (IsBox ? Math.Max(1, UnitsPerPack) : 1)); } }
         public decimal DiscountAmount
         {
             get
@@ -529,6 +541,7 @@ namespace Pharmacy.Core
         {
             get
             {
+                if (ExtraLoose > 0 || FreeLooseQty > 0) return PaidText + (BonusText == "" ? "" : " + " + BonusText + " free");
                 string s = Qty + (IsBox ? " dabba" : " loose");
                 if (FreeQty > 0) s += " +" + FreeQty + " free";
                 return s;

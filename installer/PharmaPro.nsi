@@ -108,7 +108,7 @@ Section "MOOSApro (required)" SecMain
   ; App pehli dafa %AppData%\PharmaPro\pharmacy.db mein copy karti hai;
   ; existing pharmacy.db installer kabhi nahi chhedta (upgrade-safe).
   SetOutPath "$INSTDIR"
-  File "${DISTDIR}/pharmacy-seed.db"
+  File /nonfatal "${DISTDIR}/pharmacy-seed.db"
 
   ; Icon file bhi sath (shortcuts ke liye)
   File "/oname=PharmaPro.ico" "${ICONFILE}"

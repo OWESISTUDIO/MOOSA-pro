@@ -70,7 +70,7 @@ namespace Pharmacy.App.Views
             public Medicine Med;          // may be null for draft/last-bill lines until looked up
             public Border Row;
             public Border Accent;
-            public TextBox PackQtyBox, LooseQtyBox, RateBox, DiscBox, Disc2Box, FreeBox, GstBox;
+            public TextBox PackQtyBox, LooseQtyBox, RateBox, DiscBox, Disc2Box, FreeBox, FreeLooseBox, GstBox;
             public TextBlock AmountLabel, IndexLabel;
         }
 
@@ -143,7 +143,7 @@ namespace Pharmacy.App.Views
 
             // Status ke liye hamesha ek patli si jagah reserved hai: message
             // aye ya jaye, bill card upar-neeche nahi hota (layout shift nahi).
-            _status = Ui.T("", 12.5, true, Ui.White);
+            _status = Ui.T("", 12.5, true, Ui.Ink);
             _status.Height = 20;
             _status.Margin = new Thickness(4, 0, 0, 4);
             _status.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -157,7 +157,7 @@ namespace Pharmacy.App.Views
             var itemsChipBorder = new Border
             {
                 Background = Ui.Mint100,
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(12, 3, 12, 4),
                 Margin = new Thickness(12, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
@@ -173,7 +173,7 @@ namespace Pharmacy.App.Views
             DockPanel.SetDock(headGrid, Dock.Top);
             billPanel.Children.Add(headGrid);
 
-            _colHead = new Grid();
+            _colHead = new Grid { Background=Ui.B("#23597F") };
             DockPanel.SetDock(_colHead, Dock.Top);
             billPanel.Children.Add(_colHead);
             BuildColHead();
@@ -266,11 +266,11 @@ namespace Pharmacy.App.Views
                 // label chhota, font/padding bhi hisaab se.
                 _draftBtn.FontSize = tier == 0 ? 15 : 13.5;
                 _draftBtn.Padding = new Thickness(4, 8, 4, 8);
-                _printBtn.Content = tier == 0 ? "Print Bill  F12" : "Print  F12";
+                _printBtn.Content = tier == 0 ? "Print Bill" : "Print";
                 _printBtn.FontSize = tier == 0 ? 16 : tier == 1 ? 15 : 14.5;
                 _printBtn.Padding = new Thickness(4, 8, 4, 8);
                 _saveBtn.FontSize = tier == 0 ? 14.5 : 13.5;
-                _saveBtn.Content = tier == 0 ? "Save  Ctrl+S" : "Save";
+                _saveBtn.Content = "Save";
                 _saveBtn.Padding = new Thickness(tier == 0 ? 6 : 4, 8, tier == 0 ? 6 : 4, 8);
             }
 
@@ -289,11 +289,11 @@ namespace Pharmacy.App.Views
             _colHead.Margin = new Thickness(side, 2, side, 4);
             AddHead(_colHead, 0, "#", true);
             AddHead(_colHead, 1, "MEDICINE", false);
-            AddHead(_colHead, 2, "QTY-P", true);
-            AddHead(_colHead, 3, "QTY-L", true);
+            AddHead(_colHead, 2, "Dabba", true);
+            AddHead(_colHead, 3, "Loose", true);
             AddHead(_colHead, 4, "RATE", false);
             AddHead(_colHead, 5, "DISC % + %", true);
-            AddHead(_colHead, 6, "FREE", true);
+            AddHead(_colHead, 6, "Free\nLoose   Dabba", true);
             AddHead(_colHead, 7, "GST %", true);
             AddHead(_colHead, 8, "AMOUNT", false);
         }
@@ -310,10 +310,10 @@ namespace Pharmacy.App.Views
         private ColumnDefinition[] RowColumns()
         {
             double[] fixedW = _tier == 0
-                ? new double[] { 28, 56, 56, 84, 90, 48, 52, 96, 26 }
+                ? new double[] { 28, 56, 56, 84, 90, 108, 52, 96, 26 }
                 : _tier == 1
-                ? new double[] { 24, 50, 50, 76, 82, 44, 48, 88, 24 }
-                : new double[] { 22, 46, 46, 68, 76, 40, 44, 80, 22 };
+                ? new double[] { 24, 50, 50, 76, 82, 94, 48, 88, 24 }
+                : new double[] { 22, 46, 46, 68, 76, 86, 44, 80, 22 };
             return new[]
             {
                 new ColumnDefinition { Width = new GridLength(fixedW[0]) },  // #
@@ -342,7 +342,9 @@ namespace Pharmacy.App.Views
 
         private static void AddHead(Grid g, int col, string text, bool center)
         {
-            var t = Ui.T(text, 12.5, true, Ui.White);
+            var t = Ui.T(text, 12, true, Ui.White,true);
+            t.Margin=new Thickness(1,5,1,5);
+            t.TextAlignment=TextAlignment.Center;
             if (center) t.HorizontalAlignment = HorizontalAlignment.Center;
             if (col == 4 || col == 8) t.HorizontalAlignment = HorizontalAlignment.Right;
             Grid.SetColumn(t, col);
@@ -427,7 +429,7 @@ namespace Pharmacy.App.Views
             var totals = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
             _subtotal = Ui.T("Rs 0", 16, true);
             totals.Children.Add(SumRow("Subtotal", _subtotal));
-            _itemDisc = Ui.T("−Rs 0", 16, true, Ui.B("#8FE3B0"));
+            _itemDisc = Ui.T("−Rs 0", 16, true, Ui.B("#146B50"));
             totals.Children.Add(SumRow("Item Discount", _itemDisc));
             _salesTax = Ui.T("Rs 0", 16, true);
             totals.Children.Add(SumRow("Sales Tax (S.Tax)", _salesTax));
@@ -468,8 +470,8 @@ namespace Pharmacy.App.Views
             };
             panel.Children.Add(divider);
             panel.Children.Add(Ui.T("TOTAL", 13, true, Ui.Muted));
-            _total = Ui.T("Rs 0", 44, true, Ui.White);
-            panel.Children.Add(_total);
+            _total = Ui.T("Rs 0", 44, true, Ui.Ink);
+            panel.Children.Add(new Border { Background = Ui.Mint100, Padding = new Thickness(8,2,8,2), CornerRadius = new CornerRadius(8), Child = new Viewbox { Child = _total, HorizontalAlignment = HorizontalAlignment.Left, StretchDirection = StretchDirection.DownOnly } });
 
             // Cash + change
             _cash = Ui.Input("", 24);
@@ -500,8 +502,8 @@ namespace Pharmacy.App.Views
             _cashField.Margin = new Thickness(0, 8, 0, 0);
             panel.Children.Add(_cashField);
 
-            _changeLabel = Ui.T("Wapsi (Change)", 15.5, true, Ui.White);
-            _changeValue = Ui.T("Rs 0", 26, true, Ui.White);
+            _changeLabel = Ui.T("Wapsi (Change)", 15.5, true, Ui.Ink);
+            _changeValue = Ui.T("Rs 0", 26, true, Ui.Ink);
             var changeGrid = new Grid();
             changeGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             changeGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -511,7 +513,7 @@ namespace Pharmacy.App.Views
             _changeBox = new Border
             {
                 // Safed text hai: background kala, halka Mint100 par ghayab tha.
-                Background = Ui.Teal800,
+                Background = Ui.B("#D7F3E8"),
                 CornerRadius = new CornerRadius(14),
                 Padding = new Thickness(16, 8, 16, 8),
                 Margin = new Thickness(0, 8, 0, 0),
@@ -539,19 +541,19 @@ namespace Pharmacy.App.Views
             panel.Children.Add(_paidPanel);
 
             // Actions
-            var draft = Ui.Btn("Draft  F4", "OutlineBtn");
+            var draft = Ui.Btn("Draft", "OutlineBtn");
             _draftBtn = draft;
             draft.MinHeight = 52; draft.FontSize = 16.5;
             draft.Margin = new Thickness(0, 0, 4, 0);
             draft.Padding = new Thickness(8, 8, 8, 8);
             draft.Click += delegate { SaveDraft(); };
-            var print = Ui.Btn("Print Bill  F12", "PrimaryBtn");
+            var print = Ui.Btn("Print Bill", "PrimaryBtn");
             _printBtn = print;
             print.MinHeight = 52; print.FontSize = 18;
             print.Margin = new Thickness(4, 0, 4, 0);
             print.Padding = new Thickness(8, 8, 8, 8);
             print.Click += delegate { PrintBill(); };
-            var saveOnly = Ui.Btn("Save  Ctrl+S", "GhostBtn");
+            var saveOnly = Ui.Btn("Save", "GhostBtn");
             _saveBtn = saveOnly;
             saveOnly.MinHeight = 52; saveOnly.FontSize = 14.5;
             saveOnly.Margin = new Thickness(4, 0, 0, 0);
@@ -567,7 +569,7 @@ namespace Pharmacy.App.Views
             actions.Children.Add(print);
             Grid.SetColumn(saveOnly, 2);
             actions.Children.Add(saveOnly);
-            panel.Children.Add(actions);
+
 
             // 125% scaling par logical height sirf ~582 hai, top bar+tabs
             // ke baad summary ko ~506 milta hai — compact tier ke sath
@@ -579,7 +581,11 @@ namespace Pharmacy.App.Views
                 VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
             };
-            _summaryCard = Ui.Card(scroll, 16);
+            var summary = new DockPanel();
+            DockPanel.SetDock(actions, Dock.Bottom);
+            summary.Children.Add(actions);
+            summary.Children.Add(scroll);
+            _summaryCard = Ui.Card(summary, 16);
             return _summaryCard;
         }
 
@@ -644,7 +650,7 @@ namespace Pharmacy.App.Views
         private void SetStatus(string msg, bool error)
         {
             _status.Text = msg ?? "";
-            _status.Foreground = error ? Ui.Red : Ui.White;
+            _status.Foreground = error ? Ui.Red : Ui.Ink;
             _status.ToolTip = string.IsNullOrEmpty(msg) ? null : msg;
         }
 
@@ -936,7 +942,7 @@ namespace Pharmacy.App.Views
             // lekin har dawai apna alag card (FAISAL). Naam kabhi wrap nahi
             // hota — lamba naam ellipsis se kat-ta hai.
             var g = RowGrid();
-            g.Height = 38;
+            g.MinHeight = 44;
             double gridSide = _tier == 2 ? 6 : 8;
             g.Margin = new Thickness(gridSide, 0, gridSide, 0);
 
@@ -952,7 +958,7 @@ namespace Pharmacy.App.Views
                 if (days < 90) expiryNote = days < 0 ? "EXPIRED stock!" : "Expiry " + days + " din";
             }
             var nameText = Ui.T(line.Name, _tier == 2 ? 15 : 15.5, true);
-            nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            nameText.TextWrapping = TextWrapping.Wrap;
             nameText.ToolTip = line.Name;
             var medCol = Ui.Col(nameText);
             medCol.VerticalAlignment = VerticalAlignment.Center;
@@ -966,22 +972,22 @@ namespace Pharmacy.App.Views
                   + "1 pack = " + line.UnitsPerPack + " loose"
                   + "  ·  " + Ui.PerItemText(line.Rate, line.UnitsPerPack)
                 : (string.IsNullOrEmpty(line.Pack) ? "Unit" : line.Pack);
-            var packTextBlock = Ui.T(packText, 11, true, Ui.White);
-            packTextBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+            var packTextBlock = Ui.T(packText, 11, true, Ui.Ink);
+            packTextBlock.TextWrapping = TextWrapping.Wrap;
             packTextBlock.ToolTip = packText;
             var packChip = new Border
             {
                 Background = Ui.Mint50,
                 BorderBrush = Ui.Line,
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(999),
+                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(6, 0, 6, 1),
                 Margin = new Thickness(0, 1, 6, 0),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = packTextBlock
             };
-            var subRow = new DockPanel { LastChildFill = true };
+            var subRow = new StackPanel();
             DockPanel.SetDock(packChip, Dock.Left);
             subRow.Children.Add(packChip);
             if (!string.IsNullOrEmpty(generic) || expiryNote.Length > 0)
@@ -990,7 +996,7 @@ namespace Pharmacy.App.Views
                     ? (generic.Length > 0 ? "  ·  " : "") + "! " + expiryNote : "");
                 var subText = Ui.T(sub, 11.5, expiryNote.Length > 0,
                     expiryNote.Length > 0 ? Ui.AmberInk : Ui.Muted);
-                subText.TextTrimming = TextTrimming.CharacterEllipsis;
+                subText.TextWrapping = TextWrapping.Wrap;
                 subRow.Children.Add(subText);
             }
             medCol.Children.Add(subRow);
@@ -1041,8 +1047,18 @@ namespace Pharmacy.App.Views
             vm.FreeBox = SmallBox(line.FreeQty.ToString(), 15, false);
             vm.FreeBox.Margin = new Thickness(_tier == 2 ? 3 : 4, 0, 0, 0);
             vm.FreeBox.ToolTip = "FREE — bonus pack (muft), stock se katega";
-            Grid.SetColumn(vm.FreeBox, 6);
-            g.Children.Add(vm.FreeBox);
+            vm.FreeLooseBox = SmallBox(line.FreeLooseQty.ToString(), 15, false);
+            vm.FreeLooseBox.ToolTip = "Free loose units";
+            var freePair = new Grid();
+            freePair.ColumnDefinitions.Add(new ColumnDefinition());
+            freePair.ColumnDefinitions.Add(new ColumnDefinition());
+            Grid.SetColumn(vm.FreeBox, 1);
+            freePair.Children.Add(vm.FreeLooseBox);
+            freePair.Children.Add(vm.FreeBox);
+            Grid.SetColumn(freePair, 6);
+            g.Children.Add(freePair);
+            vm.FreeLooseBox.TextChanged += delegate { ReadRow(vm); };
+            vm.FreeLooseBox.GotKeyboardFocus += delegate { SelectLine(vm); };
 
             // GST per item (FAISAL): FREE ki tarah har row mein
             // apna GST % khaana — jiska likhna hai likho (jese 18),
@@ -1055,7 +1071,7 @@ namespace Pharmacy.App.Views
 
             vm.AmountLabel = Ui.T(Ui.Rs(line.Amount), _tier == 2 ? 15.5 : 16, true);
             vm.AmountLabel.HorizontalAlignment = HorizontalAlignment.Right;
-            vm.AmountLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+            vm.AmountLabel.TextWrapping = TextWrapping.Wrap;
             vm.AmountLabel.ToolTip = Ui.Rs(line.Amount);
             Grid.SetColumn(vm.AmountLabel, 8);
             g.Children.Add(vm.AmountLabel);
@@ -1145,6 +1161,7 @@ namespace Pharmacy.App.Views
             vm.Line.Rate = Math.Max(0m, Ui.ParseDec(vm.RateBox.Text));
             vm.Line.DiscountPct = Math.Max(0m, Math.Min(100m, Ui.ParseDec(vm.DiscBox.Text)));
             vm.Line.DiscountPct2 = Math.Max(0m, Math.Min(100m, Ui.ParseDec(vm.Disc2Box.Text)));
+            vm.Line.FreeLooseQty = Math.Max(0, Ui.ParseInt(vm.FreeLooseBox.Text));
             vm.Line.FreeQty = Math.Max(0, Ui.ParseInt(vm.FreeBox.Text));
             vm.Line.GstPct = Math.Max(0m, Math.Min(100m, Ui.ParseDec(vm.GstBox.Text)));
             Recalc();
@@ -1212,7 +1229,7 @@ namespace Pharmacy.App.Views
         {
             var list = new List<BillLine>();
             foreach (var vm in _lines)
-                if (vm.Line.PackQty + vm.Line.LooseQty + vm.Line.FreeQty > 0) list.Add(vm.Line);
+                if (vm.Line.PackQty + vm.Line.LooseQty + vm.Line.FreeLooseQty + vm.Line.FreeQty > 0) list.Add(vm.Line);
             return list;
         }
 
@@ -1232,7 +1249,7 @@ namespace Pharmacy.App.Views
                 // Qty 0 wali row halki (dim) — bill mein shamil nahi hogi,
                 // Del se hat jayegi. Save par khud nikal jati hai.
                 if (vm.Row != null)
-                    vm.Row.Opacity = vm.Line.PackQty + vm.Line.LooseQty + vm.Line.FreeQty > 0
+                    vm.Row.Opacity = vm.Line.PackQty + vm.Line.LooseQty + vm.Line.FreeLooseQty + vm.Line.FreeQty > 0
                         ? 1.0 : 0.5;
                 if (vm.AmountLabel != null)
                 {
@@ -1264,17 +1281,17 @@ namespace Pharmacy.App.Views
             {
                 _changeLabel.Text = "Wapsi (Change)";
                 _changeValue.Text = "Rs 0";
-                _changeBox.Background = Ui.Teal800;
-                _changeLabel.Foreground = Ui.White;
-                _changeValue.Foreground = Ui.White;
+                _changeBox.Background = Ui.B("#D7F3E8");
+                _changeLabel.Foreground = Ui.Ink;
+                _changeValue.Foreground = Ui.Ink;
             }
             else if (t.Change >= 0)
             {
                 _changeLabel.Text = "Wapsi (Change)";
                 _changeValue.Text = Ui.Rs(t.Change);
-                _changeBox.Background = Ui.Teal800;
-                _changeLabel.Foreground = Ui.White;
-                _changeValue.Foreground = Ui.White;
+                _changeBox.Background = Ui.B("#D7F3E8");
+                _changeLabel.Foreground = Ui.Ink;
+                _changeValue.Foreground = Ui.Ink;
             }
             else
             {
@@ -1399,6 +1416,9 @@ namespace Pharmacy.App.Views
                 if (vm.LooseQtyBox.Text.Trim().Length > 0 &&
                     (!int.TryParse(vm.LooseQtyBox.Text.Trim(), out q) || q < 0))
                 { BadInput(vm.LooseQtyBox, vm.Line.Name + ": QTY-L sahi number likhen."); return false; }
+                if (vm.FreeLooseBox.Text.Trim().Length > 0 &&
+                    (!int.TryParse(vm.FreeLooseBox.Text.Trim(), out q) || q < 0))
+                { BadInput(vm.FreeLooseBox, vm.Line.Name + ": Free loose sahi likhen."); return false; }
                 if (vm.FreeBox.Text.Trim().Length > 0 &&
                     (!int.TryParse(vm.FreeBox.Text.Trim(), out q) || q < 0))
                 { BadInput(vm.FreeBox, vm.Line.Name + ": FREE sahi number likhen."); return false; }
@@ -1653,7 +1673,7 @@ namespace Pharmacy.App.Views
                 var copy = new BillLine
                 {
                     MedicineId = l.MedicineId, Name = l.Name, Pack = l.Pack,
-                    PackQty = l.PackQty, LooseQty = l.LooseQty, FreeQty = l.FreeQty,
+                    PackQty = l.PackQty, LooseQty = l.LooseQty, FreeQty = l.FreeQty, FreeLooseQty = l.FreeLooseQty,
                     UnitsPerPack = Math.Max(1, l.UnitsPerPack), Rate = l.Rate,
                     DiscountPct = l.DiscountPct, DiscountPct2 = l.DiscountPct2,
                     // Purana bill-level GST har item par aa jaye taake
@@ -1718,13 +1738,13 @@ namespace Pharmacy.App.Views
                 var src = (TextBox)e.OriginalSource;
                 foreach (var vm in _lines)
                 {
-                    if (src == vm.PackQtyBox)
+                    if (src == vm.PackQtyBox && _type == BillType.Wholesale || src == vm.LooseQtyBox && _type != BillType.Wholesale)
                     {
-                        FocusLineBox(vm, vm.LooseQtyBox);
+                        FocusLineBox(vm, _type == BillType.Wholesale ? vm.LooseQtyBox : vm.PackQtyBox);
                         e.Handled = true;
                         return;
                     }
-                    if (src == vm.LooseQtyBox)
+                    if (src == vm.LooseQtyBox || src == vm.PackQtyBox)
                     {
                         FocusLineBox(vm, vm.RateBox);
                         e.Handled = true;
@@ -1742,13 +1762,19 @@ namespace Pharmacy.App.Views
                         e.Handled = true;
                         return;
                     }
-                    if (src == vm.Disc2Box)
+                    if (src == vm.Disc2Box || src == vm.FreeLooseBox)
+                    {
+                        FocusLineBox(vm, src == vm.Disc2Box ? vm.FreeLooseBox : vm.FreeBox);
+                        e.Handled = true;
+                        return;
+                    }
+                    if (src == vm.FreeBox)
                     {
                         FocusLineBox(vm, vm.GstBox);
                         e.Handled = true;
                         return;
                     }
-                    if (src == vm.GstBox || src == vm.FreeBox)
+                    if (src == vm.GstBox)
                     {
                         _search.FocusSearch();
                         e.Handled = true;

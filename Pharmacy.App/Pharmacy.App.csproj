@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <DefineConstants Condition="'$(NordicPreview)' == 'true'">$(DefineConstants);NORDIC_PREVIEW</DefineConstants>
     <TargetFramework>net48</TargetFramework>
     <UseWPF>true</UseWPF>
     <LangVersion>7.3</LangVersion>
@@ -39,7 +40,7 @@
 
   <ItemGroup>
     <!-- 23k medicines pre-loaded; copied next to the exe, used on first run only -->
-    <None Include="pharmacy-seed.db" CopyToOutputDirectory="PreserveNewest" />
+    <None Condition="Exists('pharmacy-seed.db')" Include="pharmacy-seed.db" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

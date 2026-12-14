@@ -63,7 +63,7 @@ namespace Pharmacy.App
             var head = new Grid { Margin = new Thickness(16, 12, 16, 10) };
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var title = Ui.T("Bill #" + bill.BillNo + " — Print Preview", 20, true, Ui.White, true);
+            var title = Ui.T("Bill #" + bill.BillNo + " — Print Preview", 20, true, Ui.Ink, true);
             title.TextTrimming = TextTrimming.CharacterEllipsis;
             head.Children.Add(title);
             Grid.SetColumn(toggle, 1);
@@ -1132,7 +1132,7 @@ namespace Pharmacy.App
                         false, TextAlignment.Left, null, bg),
                     Cell(l.PackQty.ToString(), 13.5, false, TextAlignment.Right, null, bg, 42),
                     Cell(l.LooseQty.ToString(), 13.5, false, TextAlignment.Right, null, bg, 42),
-                    Cell(l.FreeQty > 0 ? "+" + l.FreeQty + " free" : "—",
+                    Cell(l.FreeLooseQty > 0 ? "+" + (l.UnitsOut - l.UnitsSold) + " loose" : l.FreeQty > 0 ? "+" + l.FreeQty + " free" : "—",
                         13.5, l.FreeQty > 0, TextAlignment.Right,
                         l.FreeQty > 0 ? Ui.Teal700 : null, bg, 58),
                     Cell(Ui.Num(l.Rate), 13.5, false, TextAlignment.Right, null, bg, 70),
@@ -1413,9 +1413,9 @@ namespace Pharmacy.App
                     : (l.UnitsPerPack > 1 ? "x" + l.UnitsPerPack : "—");
                 AddRow(table,
                     Cell(pid, 12.5, false, TextAlignment.Right, null, bg, 60),
-                    Cell(l.Qty + (l.IsBox ? " dabba" : " loose"), 12.5, false,
+                    Cell(l.PaidText, 12.5, false,
                         TextAlignment.Right, null, bg, 44),
-                    Cell(l.FreeQty > 0 ? l.FreeQty.ToString() : "—", 12.5,
+                    Cell(l.BonusText == "" ? "—" : l.BonusText, 12.5,
                         l.FreeQty > 0, TextAlignment.Right, null, bg, 44),
                     Cell(BreakLongWords(l.Name ?? "", 34), 13, true,
                         TextAlignment.Left, null, bg),

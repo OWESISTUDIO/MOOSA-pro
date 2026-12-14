@@ -1,0 +1,16 @@
+MOOSApro | Nordic Blue | Windows test preview
+1. Test PC par .NET Framework 4.8 hona chahiye. ZIP ko naye folder mein poora Extract All karein.
+2. PharmaPro.exe kholein. Admin ka pehla password admin123 hai.
+3. Sirf sample data use karein. Live pharmacy database copy ya restore na karein.
+   Preview database %APPDATA%\MOOSApro-Nordic-Preview\pharmacy.db mein hai.
+   Backup Documents\MOOSApro Nordic Preview Backup mein hai.
+4. F1 se shortcuts dekhein. Purchase mein F4 supplier, F3 search, F2 quantity,
+   F8 rate history, Ctrl+Delete row remove, F6 paid aur F12 save hai.
+   Expiry mein 0827 se August 2027 ka aakhri din enter hoga.
+5. Test example: pack size 10, Qty 2 Dabba + 3 Loose, Free 1 Dabba + 2 Loose.
+   Purchase se 35 units barhein, billing se 35 units kam hon. Price sirf 23 units ki hai.
+6. Purchase ko save kiye baghair kuch seconds baad program band karke dobara kholein.
+   Usi user mein Purchases par recovery check karein. Purani purchase edit recovery mein nahi aati.
+
+Unsigned preview. Windows par screen fit, keyboard aur printer test baqi hain.
+23,000 medicines ka external database shamil nahi hai. Live counter par use na karein.

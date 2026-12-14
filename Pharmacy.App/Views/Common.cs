@@ -97,8 +97,8 @@ namespace Pharmacy.App.Views
             {
                 if (!M.NearestExpiry.HasValue) return Ui.LabelInk;
                 int days = (M.NearestExpiry.Value.Date - DateTime.Today).Days;
-                if (days < 0) return Ui.B("#FFE0D6");
-                if (days <= 60) return Ui.B("#FFECB3");
+                if (days < 0) return Ui.Red;
+                if (days <= 60) return Ui.AmberInk;
                 return Ui.LabelInk;
             }
         }
@@ -350,12 +350,13 @@ namespace Pharmacy.App.Views
                 Padding = new Thickness(4, 2, 4, 2)
             };
             _watermark = Ui.T(placeholder, big ? 17 : 15, false, Ui.Hint);
-            _watermark.TextTrimming = TextTrimming.CharacterEllipsis;
+            _watermark.TextWrapping = TextWrapping.Wrap;
             _watermark.Margin = new Thickness(8, 0, 0, 0);
             _watermark.IsHitTestVisible = false;
 
             var kbd = new Border
             {
+                Visibility = Visibility.Collapsed,
                 Background = Ui.Mint50,
                 BorderBrush = Ui.Line,
                 BorderThickness = new Thickness(1),
@@ -363,7 +364,7 @@ namespace Pharmacy.App.Views
                 Padding = new Thickness(9, 3, 9, 4),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 4, 0),
-                Child = Ui.T("F3", 13.5, true, Ui.White)
+                Child = Ui.T("F3", 13.5, true, Ui.Teal600)
             };
 
             var grid = new Grid();
@@ -522,15 +523,15 @@ namespace Pharmacy.App.Views
                 else sub += "  ·  Expiry: " + med.NearestExpiry.Value.ToString("MMM yyyy");
             }
             var nameText = Ui.T(Ui.CleanDisplay(med.Name, med.Name), 16.5, true);
-            nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            nameText.TextWrapping = TextWrapping.Wrap;
             nameText.ToolTip = med.Name;
             var subText = Ui.T(sub, 13, expiryWarn, expiryWarn ? Ui.AmberInk : Ui.Muted);
-            subText.TextTrimming = TextTrimming.CharacterEllipsis;
+            subText.TextWrapping = TextWrapping.Wrap;
             var left = Ui.Col(nameText, subText);
             left.Margin = new Thickness(0, 0, 12, 0);
             g.Children.Add(left);
             string rate = RateText != null ? RateText(med) : Ui.PriceText(med.RetailRate, med.UnitsPerPack);
-            var r = Ui.T(rate, 16.5, true, Ui.White);
+            var r = Ui.T(rate, 16.5, true, Ui.Ink);
             Grid.SetColumn(r, 1);
             g.Children.Add(r);
             return g;

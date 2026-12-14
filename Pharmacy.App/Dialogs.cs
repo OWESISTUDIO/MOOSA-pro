@@ -23,9 +23,14 @@ namespace Pharmacy.App
         // Simple labelled-input dialog. Returns values in field order, or null if cancelled.
         public static string[] Ask(string title, string okText, params DialogField[] fields)
         {
+            return AskMore(title, okText, null, fields);
+        }
+
+        public static string[] AskMore(string title, string okText, Action<string[]> saveNext, params DialogField[] fields)
+        {
             var boxes = new List<Control>();
             var panel = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
-            panel.Children.Add(Ui.T(title, 20, true, Ui.White, true));
+            panel.Children.Add(Ui.T(title, 20, true, Ui.Ink, true));
             panel.Children.Add(new Border { Height = 12 });
 
             // Zyada fields hon to do columns — window lambi deewaar nahi banti,
@@ -75,23 +80,49 @@ namespace Pharmacy.App
 
             int rows = twoCol ? (fields.Length + 1) / 2 : fields.Length;
             var win = Ui.MakeDialog(title, Ui.Card(panel, 4),
-                twoCol ? 640 : 460, 175 + rows * 82);
+                twoCol || saveNext != null ? 640 : 460, 175 + rows * 82);
             win.ResizeMode = ResizeMode.NoResize;
             win.SizeToContent = SizeToContent.Height;
             win.MaxHeight = SystemParameters.WorkArea.Height - 16;
             Ui.AttachArrowNav(panel);
             string[] result = null;
-            Action submit = delegate
+            Func<string[]> collect = delegate
             {
-                result = new string[boxes.Count];
+                var values = new string[boxes.Count];
                 for (int i = 0; i < boxes.Count; i++)
                 {
                     var tb = boxes[i] as TextBox;
                     var pb = boxes[i] as PasswordBox;
-                    result[i] = tb != null ? tb.Text.Trim() : (pb != null ? pb.Password : "");
+                    values[i] = tb != null ? tb.Text.Trim() : (pb != null ? pb.Password : "");
                 }
-                win.DialogResult = true;
+                return values;
             };
+            Action submit = delegate { result = collect(); win.DialogResult = true; };
+            if (saveNext != null)
+            {
+                var next = Ui.Btn("Save + Add Next");
+                next.MinHeight = 46;
+                next.Margin = new Thickness(10,0,0,0);
+                next.ToolTip = "Ctrl+Enter";
+                btnRow.Children.Add(next);
+                Action more = delegate
+                {
+                    try { saveNext(collect()); }
+                    catch (Exception ex) { Ui.Err(ex); return; }
+                    for (int i=0; i<boxes.Count; i++)
+                    {
+                        if (boxes[i] is TextBox) ((TextBox)boxes[i]).Text = fields[i].Value;
+                        else ((PasswordBox)boxes[i]).Clear();
+                    }
+                    boxes[0].Focus();
+                };
+                next.Click += delegate { more(); };
+                win.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
+                {
+                    if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+                    { e.Handled = true; more(); }
+                };
+            }
             ok.Click += delegate { submit(); };
             cancel.Click += delegate { win.DialogResult = false; };
             win.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
@@ -123,7 +154,7 @@ namespace Pharmacy.App
             var phone = Ui.Input(App.Db.GetSetting("pharmacy_phone", ""), 16);
             phone.MinHeight = 46;
             var panel = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
-            panel.Children.Add(Ui.T("MOOSApro", 26, true, Ui.White));
+            panel.Children.Add(Ui.T("MOOSApro", 26, true, Ui.Ink));
             panel.Children.Add(Ui.T("Khush aamdeed! Apni pharmacy ki maloomat likhen — ye bill par print hongi. Naam na rakhna chahen to khaali chhor den.",
                 15, false, Ui.Muted, true));
             panel.Children.Add(new Border { Height = 16 });
@@ -204,7 +235,7 @@ namespace Pharmacy.App
 
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
-                Ui.T("Rate History — " + medicineName, 20, true, Ui.White, true),
+                Ui.T("Rate History — " + medicineName, 20, true, Ui.Ink, true),
                 Ui.T(partyName + " ko pehle ye rates diye thay. Enter ya double-click se rate bill par lag jayega.",
                     14, false, Ui.Muted, true));
             head.Margin = new Thickness(0, 0, 0, 14);
@@ -323,9 +354,9 @@ namespace Pharmacy.App
             var latest = rows[0];
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
-                Ui.T("TP Rate — " + medicineName, 20, true, Ui.White, true),
+                Ui.T("TP Rate — " + medicineName, 20, true, Ui.Ink, true),
                 Ui.T(Ui.TpText(latest.RetailRate, latest.TpRate, latest.UnitsPerPack),
-                    16, true, Ui.White, true),
+                    16, true, Ui.Ink, true),
                 Ui.T("Latest TP rate: " + Ui.Rs(latest.CostRate) + " " + latest.RateUnitText +
                      "  ·  " + Ui.Num(latest.TpPerLoose) + "/item" +
                      "  (" + latest.Date.ToString("dd MMM yyyy") + ")" +
@@ -398,7 +429,7 @@ namespace Pharmacy.App
                 : (!string.IsNullOrEmpty(bill.CustomerName) ? bill.CustomerName : "Walk-in");
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
-                Ui.T("Bill #" + bill.BillNo + "  ·  " + who, 20, true, Ui.White, true),
+                Ui.T("Bill #" + bill.BillNo + "  ·  " + who, 20, true, Ui.Ink, true),
                 Ui.T(bill.Date.ToString("dd MMM yyyy h:mm tt") + "  ·  " +
                      (bill.Type == BillType.Wholesale ? "Wholesale" : "Walk-in") +
                      "  ·  " + (bill.UserName ?? "") +
@@ -459,9 +490,9 @@ namespace Pharmacy.App
                 }
             }
             public string QtyOnlyText
-            { get { return Line.Qty + (Line.IsBox ? " dabba" : " loose"); } }
+            { get { return Line.PaidText; } }
             public string BonusText
-            { get { return Line.FreeQty > 0 ? Line.FreeQty.ToString() : "—"; } }
+            { get { return Line.BonusText == "" ? "—" : Line.BonusText; } }
             public string PackText
             {
                 get
@@ -516,7 +547,7 @@ namespace Pharmacy.App
             var grid = Ui.Grid(
                 Ui.Col("Product ID", "ProductIdText", 64, null, true),
                 Ui.Col("Qty", "QtyOnlyText", 76, null, true),
-                Ui.Col("Bonus", "BonusText", 52, null, true),
+                Ui.Col("Free", "BonusText", 52, null, true),
                 Ui.Col("Product Name", "Name", 0),
                 Ui.Col("Pack", "PackText", 64),
                 Ui.Col("Batch No", "BatchOnlyText", 104),
@@ -528,7 +559,7 @@ namespace Pharmacy.App
             grid.ItemsSource = vms;
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
-                Ui.T("Purchase #" + pur.Id + "  ·  " + (pur.SupplierName ?? ""), 20, true, Ui.White, true),
+                Ui.T("Purchase #" + pur.Id + "  ·  " + (pur.SupplierName ?? ""), 20, true, Ui.Ink, true),
                 Ui.T(pur.Date.ToString("dd MMM yyyy h:mm tt"), 14, false, Ui.Muted, true));
             head.Margin = new Thickness(0, 0, 0, 14);
             DockPanel.SetDock(head, Dock.Top);
@@ -574,8 +605,8 @@ namespace Pharmacy.App
             var g = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var l = Ui.T(label, big ? 18 : 15.5, big, big ? Ui.White : Ui.Muted);
-            var v = Ui.T(value, big ? 22 : 16, true, big ? Ui.White : Ui.Ink);
+            var l = Ui.T(label, big ? 18 : 15.5, big, big ? Ui.Ink : Ui.Muted);
+            var v = Ui.T(value, big ? 22 : 16, true, big ? Ui.Ink : Ui.Ink);
             Grid.SetColumn(v, 1);
             g.Children.Add(l);
             g.Children.Add(v);

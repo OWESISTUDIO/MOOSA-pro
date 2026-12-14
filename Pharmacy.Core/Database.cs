@@ -11,7 +11,7 @@ namespace Pharmacy.Core
 {
     // Provider-agnostic SQLite layer. App passes System.Data.SQLite factory (net48/Win7+),
     // tests pass Microsoft.Data.Sqlite. Money stored as integer paisa; dates ISO text.
-    public class PharmacyDb : IDisposable
+    public partial class PharmacyDb : IDisposable
     {
         private readonly Func<DbConnection> _factory;
         private DbConnection _conn;
@@ -159,6 +159,9 @@ namespace Pharmacy.Core
                     Exec("ALTER TABLE medicines ADD COLUMN gst_bp INTEGER DEFAULT 0");
             }
             MigratePurchases();
+            Exec("CREATE INDEX IF NOT EXISTS ix_purchase_batch ON purchase_items(batch_id)");
+            Exec("CREATE INDEX IF NOT EXISTS ix_purchase_med ON purchase_items(medicine_id, purchase_id)");
+            Exec("CREATE INDEX IF NOT EXISTS ix_purchase_supplier_day ON purchases(supplier_id,date)");
             BackfillStockMovements();
             if (Scalar("SELECT value FROM settings WHERE key='admin_pass_hash'") == null)
             {
@@ -189,16 +192,16 @@ namespace Pharmacy.Core
                     var cols = new HashSet<string>();
                     foreach (var r in Query("PRAGMA table_info(" + table + ")")) cols.Add(S(r, "name"));
                     if (cols.Count > 0 && (!cols.Contains("pack_qty") ||
-                        !cols.Contains("loose_qty") || !cols.Contains("free_qty")))
+                        !cols.Contains("free_loose") || !cols.Contains("loose_qty") || !cols.Contains("free_qty")))
                         needed = true;
                 }
                 if (!needed || string.IsNullOrEmpty(Path) || !File.Exists(Path)) return;
-                Checkpoint();
+                FlushBackup();
                 string bak = Path + ".pre-migration-" +
                     DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".bak";
                 File.Copy(Path, bak, false);
             }
-            catch { /* safety copy na bane to bhi migration na ruke */ }
+            catch (Exception ex) { throw new IOException("Pre-migration backup failed.", ex); }
         }
 
         private void MigratePackLoose(string table)
@@ -208,6 +211,7 @@ namespace Pharmacy.Core
             if (!cols.Contains("pack_qty")) Exec("ALTER TABLE " + table + " ADD COLUMN pack_qty INTEGER");
             if (!cols.Contains("loose_qty")) Exec("ALTER TABLE " + table + " ADD COLUMN loose_qty INTEGER");
             // Free (bonus pack) column — purani rows mein free nahi tha, 0.
+            if (!cols.Contains("free_loose")) Exec("ALTER TABLE " + table + " ADD COLUMN free_loose INTEGER NOT NULL DEFAULT 0");
             if (!cols.Contains("free_qty")) Exec("ALTER TABLE " + table + " ADD COLUMN free_qty INTEGER");
             Exec("UPDATE " + table + " SET pack_qty=qty, loose_qty=0 WHERE pack_qty IS NULL");
             Exec("UPDATE " + table + " SET free_qty=0 WHERE free_qty IS NULL");
@@ -218,6 +222,7 @@ namespace Pharmacy.Core
             {
                 line.PackQty = (int)L(i, "pack_qty");
                 line.LooseQty = (int)L(i, "loose_qty");
+                line.FreeLooseQty = (int)L(i, "free_loose");
                 line.FreeQty = i.ContainsKey("free_qty") && i["free_qty"] != null
                     ? (int)L(i, "free_qty") : 0;
             }
@@ -243,7 +248,7 @@ namespace Pharmacy.Core
             var icols = new HashSet<string>();
             foreach (var r in Query("PRAGMA table_info(purchase_items)")) icols.Add(S(r, "name"));
             string[] add = { "name TEXT", "pack TEXT", "qty INTEGER", "is_box INTEGER",
-                "free_qty INTEGER", "units_per_pack INTEGER", "discount_bp INTEGER", "product_code TEXT",
+                "free_qty INTEGER", "free_loose INTEGER NOT NULL DEFAULT 0", "extra_loose INTEGER NOT NULL DEFAULT 0", "units_per_pack INTEGER", "discount_bp INTEGER", "product_code TEXT",
                 "rate_paisa INTEGER", "amount_paisa INTEGER", "batch_id INTEGER" };
             foreach (var a in add)
             {
@@ -282,21 +287,21 @@ namespace Pharmacy.Core
                 {
                     Exec("INSERT INTO stock_movements(medicine_id,date,kind,ref,qty_in,qty_out,note) " +
                          "SELECT i.medicine_id, p.date, 'Purchase', 'Purchase #'||p.id, " +
-                         "i.qty_units + COALESCE(i.free_qty,0) * (CASE WHEN COALESCE(i.is_box,0)=1 " +
+                         "i.qty_units + i.free_loose + COALESCE(i.free_qty,0) * (CASE WHEN COALESCE(i.is_box,0)=1 " +
                          "THEN COALESCE(i.units_per_pack,1) ELSE 1 END), 0, '' " +
                          "FROM purchase_items i JOIN purchases p ON p.id=i.purchase_id " +
                          "WHERE i.medicine_id IS NOT NULL");
                     Exec("INSERT INTO stock_movements(medicine_id,date,kind,ref,qty_in,qty_out,note) " +
                          "SELECT i.medicine_id, b.date, 'Sale', 'Bill #'||b.bill_no, 0, " +
                          "COALESCE(i.pack_qty,0)*COALESCE(i.units_per_pack,1)+COALESCE(i.loose_qty,0)" +
-                         "+COALESCE(i.free_qty,0)*COALESCE(i.units_per_pack,1), " +
+                         "+i.free_loose+COALESCE(i.free_qty,0)*COALESCE(i.units_per_pack,1), " +
                          "COALESCE(b.customer_name,'') " +
                          "FROM bill_items i JOIN bills b ON b.id=i.bill_id " +
                          "WHERE i.medicine_id IS NOT NULL");
                     Exec("INSERT INTO stock_movements(medicine_id,date,kind,ref,qty_in,qty_out,note) " +
                          "SELECT i.medicine_id, r.date, 'Return', 'Bill #'||b.bill_no, " +
                          "COALESCE(i.pack_qty,0)*COALESCE(i.units_per_pack,1)+COALESCE(i.loose_qty,0)" +
-                         "+COALESCE(i.free_qty,0)*COALESCE(i.units_per_pack,1), 0, " +
+                         "+i.free_loose+COALESCE(i.free_qty,0)*COALESCE(i.units_per_pack,1), 0, " +
                          "COALESCE(r.reason,'') " +
                          "FROM sales_returns r JOIN bills b ON b.id=r.bill_id " +
                          "JOIN bill_items i ON i.bill_id=b.id WHERE i.medicine_id IS NOT NULL");
@@ -856,9 +861,9 @@ namespace Pharmacy.Core
             {
                 if (l.MedicineId <= 0)
                     throw new ArgumentException("Bill ki ek line mein dawai nahi chuni gayi.");
-                if (l.PackQty < 0 || l.LooseQty < 0 || l.FreeQty < 0)
+                if (l.PackQty < 0 || l.LooseQty < 0 || l.FreeLooseQty < 0 || l.FreeQty < 0)
                     throw new ArgumentException(l.Name + ": quantity negative nahi ho sakti.");
-                if (l.PackQty + l.LooseQty + l.FreeQty <= 0)
+                if (l.UnitsOut <= 0)
                     throw new ArgumentException(l.Name + ": quantity 0 hai — qty likhen ya line hatayen.");
                 if (l.Rate < 0m)
                     throw new ArgumentException(l.Name + ": rate negative nahi ho sakta.");
@@ -889,9 +894,9 @@ namespace Pharmacy.Core
             {
                 if (l.MedicineId <= 0)
                     throw new ArgumentException("Purchase ki ek line mein dawai nahi chuni gayi.");
-                if (l.Qty < 0 || l.FreeQty < 0)
+                if (l.Qty < 0 || l.FreeQty < 0 || l.ExtraLoose < 0 || l.FreeLooseQty < 0)
                     throw new ArgumentException(l.Name + ": quantity negative nahi ho sakti.");
-                if (l.Qty + l.FreeQty <= 0)
+                if (l.TotalUnits <= 0)
                     throw new ArgumentException(l.Name + ": quantity 0 hai — qty likhen ya line hatayen.");
                 if (l.CostRate < 0m)
                     throw new ArgumentException(l.Name + ": cost negative nahi ho sakti.");
@@ -899,7 +904,7 @@ namespace Pharmacy.Core
                     throw new ArgumentException(l.Name + ": discount 0 se 100% ke andar rakhen.");
                 if (l.GstPct < 0m || l.GstPct > 100m)
                     throw new ArgumentException(l.Name + ": GST 0 se 100% ke andar rakhen.");
-                paidQty += l.Qty;
+                paidQty = checked(paidQty + l.PaidUnits);
                 ids.Add(l.MedicineId);
             }
             if (paidQty <= 0)
@@ -943,7 +948,7 @@ namespace Pharmacy.Core
             return RecordPurchase(supplierId, lines, paid, discountPct, 0m);
         }
         public long RecordPurchase(long supplierId, IList<PurchaseLine> lines,
-            decimal paid, decimal discountPct, decimal gstPct)
+            decimal paid, decimal discountPct, decimal gstPct, string recoveryKey = null)
         {
             ValidatePurchaseLines(supplierId, lines);
             ValidatePaid(paid, "Supplier ko");
@@ -958,6 +963,7 @@ namespace Pharmacy.Core
                     (long)Math.Round(pt.GstPct * 100m), Money.ToPaisa(pt.Gst));
                 long pid = LastId();
                 InsertPurchaseLines(pid, lines, discountPct);
+                if (recoveryKey != null) SetSetting(recoveryKey, "");
                 tx.Commit(); return pid;
             }
         }
@@ -972,7 +978,8 @@ namespace Pharmacy.Core
                 {
                     MedicineId = l.MedicineId, Name = l.Name, Pack = l.Pack,
                     Qty = l.PackQty > 0 ? l.PackQty : l.LooseQty,
-                    IsBox = l.PackQty > 0, FreeQty = l.FreeQty,
+                    IsBox = l.PackQty > 0, FreeQty = l.PackQty > 0 ? l.FreeQty : 0,
+                    ExtraLoose = l.PackQty > 0 ? l.LooseQty : 0, FreeLooseQty = l.FreeLooseQty + (l.PackQty == 0 ? l.FreeQty * l.UnitsPerPack : 0),
                     UnitsPerPack = Math.Max(1, l.UnitsPerPack),
                     CostRate = l.PackQty > 0
                         ? l.CostPerUnit * Math.Max(1, l.UnitsPerPack) : l.CostPerUnit,
@@ -990,7 +997,7 @@ namespace Pharmacy.Core
             decimal wholeFactor = 1m - Math.Max(0m, Math.Min(100m, wholeDiscountPct)) / 100m;
             foreach (var l in lines)
             {
-                if (l.Qty <= 0 && l.FreeQty <= 0) continue;
+                if (l.TotalUnits <= 0) continue;
                 decimal effCost = l.EffectiveCostPerUnit * wholeFactor;
                 // Stock paid + free dono ka chadhta hai; batch cost
                 // effective (item + whole discount + free ke baad wali).
@@ -998,8 +1005,8 @@ namespace Pharmacy.Core
                     effCost, "Purchase", "Purchase #" + purchaseId,
                     l.QtyText + (l.DiscountText.Length > 0 ? " disc " + l.DiscountText : ""));
                 decimal costPerPaidUnit = l.PaidUnits > 0 ? l.Gross / l.PaidUnits : 0m;
-                Exec("INSERT INTO purchase_items(purchase_id,medicine_id,qty_units,cost_paisa,batch_no,expiry,name,pack,qty,is_box,free_qty,units_per_pack,discount_bp,rate_paisa,amount_paisa,batch_id,discount_bp2,gst_bp,product_code) " +
-                     "VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18)",
+                Exec("INSERT INTO purchase_items(purchase_id,medicine_id,qty_units,cost_paisa,batch_no,expiry,name,pack,qty,is_box,free_qty,units_per_pack,discount_bp,rate_paisa,amount_paisa,batch_id,discount_bp2,gst_bp,product_code,free_loose,extra_loose) " +
+                     "VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18,@p19,@p20)",
                     purchaseId, l.MedicineId, l.PaidUnits, Money.ToPaisa(costPerPaidUnit),
                     l.BatchNo, l.Expiry.HasValue ? IsoD(l.Expiry.Value) : null,
                     l.Name, l.Pack, l.Qty, l.IsBox ? 1 : 0, l.FreeQty,
@@ -1008,7 +1015,7 @@ namespace Pharmacy.Core
                     Money.ToPaisa(l.Amount), batchId == 0 ? (object)null : batchId,
                     (long)Math.Round(l.DiscountPct2 * 100m),
                     (long)Math.Round(Gst.Clamp(l.GstPct) * 100m),
-                    string.IsNullOrWhiteSpace(l.ProductCode) ? null : l.ProductCode.Trim());
+                    string.IsNullOrWhiteSpace(l.ProductCode) ? null : l.ProductCode.Trim(), l.FreeLooseQty, l.ExtraLoose);
                 if (effCost > 0)
                     Exec("UPDATE medicines SET cost_paisa=@p0 WHERE id=@p1",
                         Money.ToPaisa(effCost * Math.Max(1, l.UnitsPerPack)),
@@ -1073,7 +1080,8 @@ namespace Pharmacy.Core
                         Pack = S(i, "pack") ?? S(i, "med_pack"),
                         Qty = migrated ? (int)L(i, "qty") : (int)L(i, "qty_units"),
                         IsBox = migrated && L(i, "is_box") != 0,
-                        FreeQty = migrated ? (int)L(i, "free_qty") : 0,
+                        ExtraLoose = (int)L(i, "extra_loose"), FreeLooseQty = (int)L(i, "free_loose"),
+                    FreeQty = migrated ? (int)L(i, "free_qty") : 0,
                         UnitsPerPack = migrated
                             ? Math.Max(1, (int)L(i, "units_per_pack"))
                             : Math.Max(1, (int)L(i, "med_units")),
@@ -1113,8 +1121,11 @@ namespace Pharmacy.Core
                 foreach (var l in old.Lines)
                 {
                     if (l.BatchId > 0)
-                        Exec("UPDATE batches SET qty_units=qty_units-@p0 WHERE id=@p1",
-                            l.TotalUnits, l.BatchId);
+                    {
+                        if (Exec("UPDATE batches SET qty_units=qty_units-@p0 WHERE id=@p1 AND medicine_id=@p2 AND qty_units>=@p0",
+                            l.TotalUnits, l.BatchId, l.MedicineId) != 1)
+                            throw new InvalidOperationException(l.Name + ": is batch ka stock istemal ho chuka hai. Purchase badli ya delete nahi hui.");
+                    }
                     else
                         RemoveStockFefo(l.MedicineId, l.TotalUnits);
                     LogMovement(l.MedicineId, "Purchase Modify",
@@ -1138,8 +1149,7 @@ namespace Pharmacy.Core
 
         // Ghalat purchase delete (FAISAL: edit/view/delete sab ho):
         // stock wahi batches se wapis, supplier khata total/paid
-        // hatne se khud theek. Maal bik chuka ho to batch negative
-        // ja sakta hai — stock sahi dikhega, chhupa nahi rahega.
+        // hatne se khud theek. Consumed batches must not become negative.
         public void DeletePurchase(long purchaseId)
         {
             var old = GetPurchase(purchaseId);
@@ -1149,8 +1159,11 @@ namespace Pharmacy.Core
                 foreach (var l in old.Lines)
                 {
                     if (l.BatchId > 0)
-                        Exec("UPDATE batches SET qty_units=qty_units-@p0 WHERE id=@p1",
-                            l.TotalUnits, l.BatchId);
+                    {
+                        if (Exec("UPDATE batches SET qty_units=qty_units-@p0 WHERE id=@p1 AND medicine_id=@p2 AND qty_units>=@p0",
+                            l.TotalUnits, l.BatchId, l.MedicineId) != 1)
+                            throw new InvalidOperationException(l.Name + ": is batch ka stock istemal ho chuka hai. Purchase badli ya delete nahi hui.");
+                    }
                     else
                         RemoveStockFefo(l.MedicineId, l.TotalUnits);
                     LogMovement(l.MedicineId, "Purchase Delete",
@@ -1175,9 +1188,7 @@ namespace Pharmacy.Core
                 Exec("UPDATE batches SET qty_units=qty_units-@p0 WHERE id=@p1", take, L(r, "id"));
                 remaining -= take;
             }
-            if (remaining > 0)
-                Exec("INSERT INTO batches(medicine_id,batch_no,expiry,qty_units,cost_paisa,created) VALUES(@p0,'SHORT',NULL,@p1,0,@p2)",
-                    medicineId, -remaining, Iso(DateTime.Now));
+            if (remaining > 0) throw new InvalidOperationException("Stock kam hai. Purchase badli ya delete nahi hui.");
         }
         public void PaySupplier(long supplierId, decimal amount, string note)
         {
@@ -1381,11 +1392,11 @@ namespace Pharmacy.Core
         {
             foreach (var l in lines)
             {
-                Exec("INSERT INTO bill_items(bill_id,medicine_id,name,pack,qty,is_box,pack_qty,loose_qty,free_qty,units_per_pack,units_sold,rate_paisa,discount_bp,sales_tax_paisa,amount_paisa,cost_paisa,discount_bp2,gst_bp) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17)",
+                Exec("INSERT INTO bill_items(bill_id,medicine_id,name,pack,qty,is_box,pack_qty,loose_qty,free_qty,units_per_pack,units_sold,rate_paisa,discount_bp,sales_tax_paisa,amount_paisa,cost_paisa,discount_bp2,gst_bp,free_loose) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16,@p17,@p18)",
                     billId, l.MedicineId, l.Name, l.Pack, l.Qty, l.IsBox ? 1 : 0, l.PackQty, l.LooseQty, l.FreeQty, l.UnitsPerPack, l.UnitsSold,
                     Money.ToPaisa(l.Rate), (long)Math.Round(l.DiscountPct * 100m), Money.ToPaisa(l.SalesTaxPerUnit),
                     Money.ToPaisa(l.Amount), Money.ToPaisa(l.CostPerUnit), (long)Math.Round(l.DiscountPct2 * 100m),
-                    (long)Math.Round(Gst.Clamp(l.GstPct) * 100m));
+                    (long)Math.Round(Gst.Clamp(l.GstPct) * 100m), l.FreeLooseQty);
                 long itemId = LastId();
                 // Stock paid + free dono ka kat-ta hai; return/modify
                 // par allocations se poora wapis.
@@ -1573,13 +1584,13 @@ namespace Pharmacy.Core
         {
             var list = new List<RateHistoryRow>();
             foreach (var r in Query(
-                "SELECT b.date, b.bill_no, i.qty, i.is_box, i.pack_qty, i.loose_qty, i.free_qty, i.rate_paisa, i.discount_bp, i.discount_bp2 FROM bill_items i " +
+                "SELECT b.date, b.bill_no, i.qty, i.is_box, i.pack_qty, i.loose_qty, i.free_qty, i.free_loose, i.rate_paisa, i.discount_bp, i.discount_bp2 FROM bill_items i " +
                 "JOIN bills b ON b.id=i.bill_id WHERE b.party_id=@p0 AND i.medicine_id=@p1 AND b.status<>'Returned' " +
                 "ORDER BY b.date DESC, b.id DESC LIMIT @p2", partyId, medicineId, limit))
                 list.Add(new RateHistoryRow { Date = Dt(r, "date") ?? DateTime.Now, BillNo = L(r, "bill_no"),
                     PackQty = r["pack_qty"] != null ? (int)L(r, "pack_qty") : (int)L(r, "qty"),
                     LooseQty = (int)L(r, "loose_qty"),
-                    FreeQty = r["free_qty"] != null ? (int)L(r, "free_qty") : 0,
+                    FreeLooseQty = (int)L(r, "free_loose"), FreeQty = r["free_qty"] != null ? (int)L(r, "free_qty") : 0,
                     Rate = M(r, "rate_paisa"), DiscountPct = L(r, "discount_bp") / 100m,
                     DiscountPct2 = r["discount_bp2"] != null ? L(r, "discount_bp2") / 100m : 0m });
             return list;
@@ -1592,7 +1603,7 @@ namespace Pharmacy.Core
             var list = new List<PurchaseRateHistoryRow>();
             foreach (var r in Query(
                 "SELECT p.id AS purchase_id, p.date, p.discount_bp AS whole_bp, " +
-                "s.name AS supplier_name, i.qty, i.is_box, i.free_qty, i.qty_units, " +
+                "s.name AS supplier_name, i.qty, i.is_box, i.free_qty, i.free_loose, i.extra_loose, i.qty_units, " +
                 "i.units_per_pack, i.discount_bp, i.discount_bp2, i.gst_bp, i.rate_paisa, i.cost_paisa, i.amount_paisa, " +
                 "m.retail_paisa AS med_retail, m.wholesale_paisa AS med_wholesale, m.cost_paisa AS med_cost " +
                 "FROM purchase_items i JOIN purchases p ON p.id=i.purchase_id " +
@@ -1609,6 +1620,7 @@ namespace Pharmacy.Core
                     SupplierName = S(r, "supplier_name"),
                     Qty = migrated ? (int)L(r, "qty") : (int)L(r, "qty_units"),
                     IsBox = migrated && L(r, "is_box") != 0,
+                    ExtraLoose = (int)L(r, "extra_loose"), FreeLooseQty = (int)L(r, "free_loose"),
                     FreeQty = migrated ? (int)L(r, "free_qty") : 0,
                     UnitsPerPack = migrated
                         ? Math.Max(1, (int)L(r, "units_per_pack")) : 1,
@@ -1667,10 +1679,10 @@ namespace Pharmacy.Core
                     Exec("DELETE FROM draft_items WHERE draft_id=@p0", draftId);
                 }
                 foreach (var l in lines)
-                    Exec("INSERT INTO draft_items(draft_id,medicine_id,name,pack,qty,is_box,pack_qty,loose_qty,free_qty,units_per_pack,rate_paisa,discount_bp,sales_tax_paisa,cost_paisa,discount_bp2,gst_bp) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15)",
+                    Exec("INSERT INTO draft_items(draft_id,medicine_id,name,pack,qty,is_box,pack_qty,loose_qty,free_qty,units_per_pack,rate_paisa,discount_bp,sales_tax_paisa,cost_paisa,discount_bp2,gst_bp,free_loose) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8,@p9,@p10,@p11,@p12,@p13,@p14,@p15,@p16)",
                         draftId, l.MedicineId, l.Name, l.Pack, l.Qty, l.IsBox ? 1 : 0, l.PackQty, l.LooseQty, l.FreeQty, l.UnitsPerPack,
                         Money.ToPaisa(l.Rate), (long)Math.Round(l.DiscountPct * 100m), Money.ToPaisa(l.SalesTaxPerUnit), Money.ToPaisa(l.CostPerUnit), (long)Math.Round(l.DiscountPct2 * 100m),
-                        (long)Math.Round(Gst.Clamp(l.GstPct) * 100m));
+                        (long)Math.Round(Gst.Clamp(l.GstPct) * 100m), l.FreeLooseQty);
                 tx.Commit(); return draftId;
             }
         }

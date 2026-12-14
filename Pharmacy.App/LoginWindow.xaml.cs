@@ -38,31 +38,31 @@ namespace Pharmacy.App
         {
             var bg = new Border
             {
-                Background = new LinearGradientBrush(Ui.Teal800.Color, Ui.Teal600.Color, 45)
+                Background = new LinearGradientBrush(Ui.Bg.Color, Ui.Mint100.Color, 45)
             };
             Root.Children.Add(bg);
 
-            var panel = new StackPanel { Margin = new Thickness(34, 22, 34, 22) };
+            var panel = new StackPanel { Margin = new Thickness(26, 12, 26, 12) };
 
             // Brand mark: white rounded square with teal cross (design v1)
             var mark = new Border
             {
-                Width = 64, Height = 64,
+                Width = 44, Height = 44,
                 Background = Ui.White,
                 CornerRadius = new CornerRadius(16),
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Child = Ui.T("+", 36, true, Ui.Teal700)
+                Child = Ui.T("+", 26, true, Ui.Teal700)
             };
             ((TextBlock)mark.Child).HorizontalAlignment = HorizontalAlignment.Center;
             panel.Children.Add(mark);
 
-            var title = Ui.T("MOOSApro", 38, true, Ui.White);
+            var title = Ui.T("MOOSApro", 29, true, Ui.Ink);
             title.HorizontalAlignment = HorizontalAlignment.Center;
             title.Margin = new Thickness(0, 14, 0, 0);
             panel.Children.Add(title);
             if (!string.IsNullOrWhiteSpace(App.PharmacyName))
             {
-                var shop = Ui.T(App.PharmacyName, 17, true, Ui.Mint100, true);
+                var shop = Ui.T(App.PharmacyName, 17, true, Ui.Teal800, true);
                 shop.HorizontalAlignment = HorizontalAlignment.Center;
                 shop.TextAlignment = TextAlignment.Center;
                 panel.Children.Add(shop);
@@ -139,7 +139,7 @@ namespace Pharmacy.App
             card.Width = 440;
             card.VerticalAlignment = VerticalAlignment.Center;
             card.HorizontalAlignment = HorizontalAlignment.Center;
-            Root.Children.Add(card);
+            Root.Children.Add(new Viewbox { StretchDirection = System.Windows.Controls.StretchDirection.DownOnly, Child = card });
 
             PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {

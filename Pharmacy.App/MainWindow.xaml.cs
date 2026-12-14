@@ -23,6 +23,9 @@ namespace Pharmacy.App
         {
             InitializeComponent();
             Title = App.WindowTitle;
+#if NORDIC_PREVIEW
+            Title += "   •   PREVIEW";
+#endif
             Build();
             ShowView("Billing");
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
@@ -55,6 +58,9 @@ namespace Pharmacy.App
                 _brandSuffix.Text = string.IsNullOrWhiteSpace(App.PharmacyName)
                     ? "   Billing Counter" : "   MOOSApro · Billing Counter";
             Title = App.WindowTitle;
+#if NORDIC_PREVIEW
+            Title += "   •   PREVIEW";
+#endif
         }
 
         private void TickClock()
@@ -65,7 +71,7 @@ namespace Pharmacy.App
 
         private void Build()
         {
-            var root = new DockPanel();
+            var root = new DockPanel { Background=Ui.Bg };
             Root.Children.Add(root);
 
             // ---------- Top bar: patli si patti, sirf zaroori cheezen ----------
@@ -73,8 +79,8 @@ namespace Pharmacy.App
             // yahan na dikhao; activation banner bhi nahi — chhota chip bas.
             var top = new Border
             {
-                Background = new LinearGradientBrush(Ui.Teal800.Color, Ui.Teal600.Color, 0),
-                Padding = new Thickness(14, 5, 14, 5)
+                Background = new LinearGradientBrush(Ui.Teal800.Color, Ui.Teal800.Color, 0),
+                Padding = new Thickness(14, 3, 14, 3)
             };
             var topGrid = new Grid();
             topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -209,7 +215,7 @@ namespace Pharmacy.App
                 Background = Ui.Teal800,
                 BorderBrush = Ui.Line,
                 BorderThickness = new Thickness(0, 0, 0, 1),
-                Padding = new Thickness(10, 4, 10, 4)
+                Padding = new Thickness(10, 2, 10, 2)
             };
             var navPanel = new StackPanel { Orientation = Orientation.Horizontal };
             AddNav(navPanel, "Billing", "Billing");
@@ -230,7 +236,7 @@ namespace Pharmacy.App
                 AddNav(navPanel, "Reports", "Reports");
                 AddNav(navPanel, "Admin", "Admin / Settings");
             }
-            nav.Child = navPanel;
+            nav.Child = new Viewbox { HorizontalAlignment = HorizontalAlignment.Left, StretchDirection = StretchDirection.DownOnly, Child = navPanel };
             DockPanel.SetDock(nav, Dock.Top);
             root.Children.Add(nav);
 
@@ -245,10 +251,11 @@ namespace Pharmacy.App
         private void ShowShortcuts()
         {
             var panel = new StackPanel();
-            panel.Children.Add(Ui.T("Keyboard Shortcuts", 20, true, Ui.White));
-            panel.Children.Add(Ui.T("Tez kaam ke liye — har screen par yehi keys chalti hain.",
+            panel.Children.Add(Ui.T("Keyboard Shortcuts", 20, true, Ui.Ink));
+            panel.Children.Add(Ui.T("Shortcuts active screen ke hisaab se badalte hain.",
                 13.5, false, Ui.Muted, true));
 
+            AddShortcutGroup(panel, "Purchases", new[] { new[]{"F3 / F4 / F6","Search / Supplier / Paid"}, new[]{"F8 / F12","TP History / Save Purchase"}, new[]{"Ctrl+Del","Remove row"}, new[]{"Expiry","0827 = 08/2027"} });
             AddShortcutGroup(panel, "Billing", new[]
             {
                 new[] { "F2", "Naya Bill" },
@@ -262,7 +269,7 @@ namespace Pharmacy.App
                 new[] { "↑ ↓", "Bill ki row select" },
                 new[] { "+ / −", "Select row ki qty barhayen / ghatayen" },
                 new[] { "Del", "Select row hatayen" },
-                new[] { "Enter", "Bill row: QTY-P → QTY-L → Rate → Discount → Search" },
+                new[] { "Enter", "Bill row: Qty → Rate → Discounts → Free (Loose, Dabba) → GST → Search" },
                 new[] { "↓", "Agla khaana (field)" },
                 new[] { "↑", "Pichla khaana (field)" },
             });
@@ -284,7 +291,7 @@ namespace Pharmacy.App
             close.Margin = new Thickness(0, 18, 0, 0);
             panel.Children.Add(close);
 
-            var w = Ui.MakeDialog("MOOSApro — Shortcuts", Ui.Card(panel, 22), 560, 640);
+            var w = Ui.MakeDialog("MOOSApro — Shortcuts", Ui.Card(new ScrollViewer { Content=panel, VerticalScrollBarVisibility=ScrollBarVisibility.Hidden }, 18), 620, 640);
             w.SizeToContent = SizeToContent.Height;
             w.MaxHeight = SystemParameters.WorkArea.Height - 20;
             close.Click += delegate { w.Close(); };
@@ -297,7 +304,7 @@ namespace Pharmacy.App
 
         private static void AddShortcutGroup(StackPanel panel, string title, string[][] rows)
         {
-            var head = Ui.T(title, 15, true, Ui.White);
+            var head = Ui.T(title, 15, true, Ui.Ink);
             head.Margin = new Thickness(0, 16, 0, 8);
             panel.Children.Add(head);
             foreach (var r in rows)
@@ -319,7 +326,7 @@ namespace Pharmacy.App
         {
             var b = Ui.Btn(label, "NavBtn");
             b.Margin = new Thickness(0, 0, 2, 0);
-            b.Padding = new Thickness(11, 5, 11, 5);
+            b.Padding = new Thickness(9, 4, 9, 4);
             b.FontSize = 14;
             b.Click += delegate { ShowView(key); };
             _navBtns[key] = b;
@@ -340,8 +347,8 @@ namespace Pharmacy.App
             foreach (var kv in _navBtns)
             {
                 bool active = kv.Key == key;
-                kv.Value.Background = active ? Ui.Mint100 : Brushes.Transparent;
-                kv.Value.Foreground = active ? Ui.Teal800 : Ui.White;
+                kv.Value.Background = active ? Ui.Teal600 : Brushes.Transparent;
+                kv.Value.Foreground = Ui.White;
                 // Active tab ke neeche teal lakeer — sirf halka rang
                 // kabhi kabhi nazar nahi ata tha.
                 kv.Value.BorderBrush = active ? Ui.Teal500 : Brushes.Transparent;
@@ -404,6 +411,8 @@ namespace Pharmacy.App
         private void OnGlobalKey(object sender, KeyEventArgs e)
         {
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+            var purchase = _host.Content as PurchasesView;
+            if (purchase != null && purchase.HandleShortcut(e.Key, ctrl)) { e.Handled = true; return; }
             if (e.Key == Key.F1) { ShowShortcuts(); e.Handled = true; }
             else if (e.Key == Key.F2) { ShowView("Billing"); _billing.NewBill(true); e.Handled = true; }
             else if (e.Key == Key.F3 || (ctrl && e.Key == Key.F))

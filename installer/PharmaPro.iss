@@ -9,7 +9,7 @@
 ; Upgrade par customer ka data kabhi overwrite nahi hota.
 
 #define MyAppName "PharmaPro"
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.28.0"
 #define MyAppPublisher "PharmaPro"
 #define MyAppExeName "PharmaPro.exe"
 #define DistDir "..\dist\PharmaPro"
@@ -52,7 +52,7 @@ Source: "{#DistDir}\x64\SQLite.Interop.dll"; DestDir: "{app}\x64"; Flags: ignore
 Source: "{#DistDir}\x86\SQLite.Interop.dll"; DestDir: "{app}\x86"; Flags: ignoreversion
 ; Seed database (23k medicines + rates) — sirf program folder mein; app pehli
 ; dafa %AppData% mein copy karti hai. Existing pharmacy.db kabhi nahi chhedti.
-Source: "{#DistDir}\pharmacy-seed.db"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DistDir}\pharmacy-seed.db"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

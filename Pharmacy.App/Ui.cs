@@ -24,40 +24,40 @@ namespace Pharmacy.App
         }
 
         public static readonly SolidColorBrush Teal900 = B("#04070F");
-        public static readonly SolidColorBrush Teal800 = B("#0B1220");
-        public static readonly SolidColorBrush Teal700 = B("#101B30");
-        public static readonly SolidColorBrush Teal600 = B("#1D4ED8");
+        public static readonly SolidColorBrush Teal800 = B("#092B51");
+        public static readonly SolidColorBrush Teal700 = B("#006681");
+        public static readonly SolidColorBrush Teal600 = B("#1555B5");
         public static readonly SolidColorBrush Teal500 = B("#2563EB");
-        public static readonly SolidColorBrush Mint100 = B("#DBEAFE");
-        public static readonly SolidColorBrush Mint50 = B("#2568C9");
-        public static readonly SolidColorBrush Bg = B("#174EA6");
-        // Design 1 (FAISAL): bara main area blue, text safed, black combination.
-        public static readonly SolidColorBrush CardBg = B("#1E63D0");
-        public static readonly SolidColorBrush DarkInk = B("#0A1628");
-        public static readonly SolidColorBrush Ink = B("#FFFFFF");
-        public static readonly SolidColorBrush Muted = B("#E6F0FF");
-        public static readonly SolidColorBrush Line = B("#6FA0E8");
-        public static readonly SolidColorBrush AmberBg = B("#FDF0D3");
-        public static readonly SolidColorBrush AmberInk = B("#FFE08A");
-        public static readonly SolidColorBrush AmberLine = B("#F0D48A");
-        public static readonly SolidColorBrush Red = B("#FFB8A6");
+        public static readonly SolidColorBrush Mint100 = B("#D5EAFE");
+        public static readonly SolidColorBrush Mint50 = B("#F8FBFF");
+        public static readonly SolidColorBrush Bg = B("#BDD9F2");
+        // Nordic Blue surfaces.
+        public static readonly SolidColorBrush CardBg = B("#EFF7FF");
+        public static readonly SolidColorBrush DarkInk = B("#102842");
+        public static readonly SolidColorBrush Ink = B("#102842");
+        public static readonly SolidColorBrush Muted = B("#425D76");
+        public static readonly SolidColorBrush Line = B("#B0CAE2");
+        public static readonly SolidColorBrush AmberBg = B("#FFF0CC");
+        public static readonly SolidColorBrush AmberInk = B("#874900");
+        public static readonly SolidColorBrush AmberLine = B("#B0CAE2");
+        public static readonly SolidColorBrush Red = B("#B42318");
         public static readonly SolidColorBrush White = B("#FFFFFF");
         // Ek hi palette (App.xaml ke sath mili hui) — code mein alag hex nahi.
         public static readonly SolidColorBrush MintBorder = B("#8FB6F2");
         public static readonly SolidColorBrush Hint = B("#64748B");
-        public static readonly SolidColorBrush Faint = B("#D6E6FF");
+        public static readonly SolidColorBrush Faint = B("#476581");
         public static readonly SolidColorBrush DangerBg = B("#FDECEA");
-        public static readonly SolidColorBrush OnTealMuted = B("#A9C6F5");
-        public static readonly SolidColorBrush LabelInk = B("#EAF2FF");
-        public static readonly SolidColorBrush RowSelected = B("#0B1220");
-        public static readonly SolidColorBrush RowSelectedLine = B("#FFFFFF");
+        public static readonly SolidColorBrush OnTealMuted = B("#BED8F6");
+        public static readonly SolidColorBrush LabelInk = B("#294867");
+        public static readonly SolidColorBrush RowSelected = B("#C6EBFF");
+        public static readonly SolidColorBrush RowSelectedLine = B("#2882D5");
 
         public static DropShadowEffect Shadow()
         {
             return new DropShadowEffect
             {
                 Color = (Color)ColorConverter.ConvertFromString("#0B1220"),
-                Opacity = 0.16, BlurRadius = 24, ShadowDepth = 4, Direction = 270
+                Opacity = 0.09, BlurRadius = 12, ShadowDepth = 4, Direction = 270
             };
         }
 
@@ -66,7 +66,7 @@ namespace Pharmacy.App
             return new Border
             {
                 Background = CardBg,
-                CornerRadius = new CornerRadius(18),
+                CornerRadius = new CornerRadius(12),
                 Padding = new Thickness(padding),
                 Effect = Shadow(),
                 Child = content
@@ -181,7 +181,7 @@ namespace Pharmacy.App
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(20, 26, 20, 26)
             };
-            var t = T(title, 16.5, true, White, true);
+            var t = T(title, 16.5, true, Ink, true);
             t.HorizontalAlignment = HorizontalAlignment.Center;
             t.TextAlignment = TextAlignment.Center;
             panel.Children.Add(t);
@@ -207,7 +207,7 @@ namespace Pharmacy.App
             // khud dete hain (Ask / medicine dialog).
             var p = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
             if (width > 0) p.Width = width;
-            p.Children.Add(T(label, 13, true, White, true));
+            p.Children.Add(T(label, 13, true, Ink, true));
             var c = control as FrameworkElement;
             if (c != null) c.Margin = new Thickness(0, 3, 0, 0);
             p.Children.Add(control);
@@ -278,11 +278,9 @@ namespace Pharmacy.App
                     Mode = System.Windows.Data.BindingMode.OneWay
                 }
             };
-            // Lambi value ellipsis se kate, padosi column se takraye nahi;
-            // poori value tooltip mein.
             var style = new Style(typeof(TextBlock));
-            style.Setters.Add(new Setter(TextBlock.TextTrimmingProperty,
-                TextTrimming.CharacterEllipsis));
+            style.Setters.Add(new Setter(TextBlock.TextWrappingProperty,
+                TextWrapping.Wrap));
             style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,
                 new System.Windows.Data.Binding(path)));
             if (right)
@@ -315,7 +313,8 @@ namespace Pharmacy.App
 
         public static DataGrid Grid(params DataGridColumn[] cols)
         {
-            var g = new DataGrid { IsReadOnly = true };
+            var g = new DataGrid { IsReadOnly = true, EnableRowVirtualization = true };
+            VirtualizingPanel.SetVirtualizationMode(g, VirtualizationMode.Recycling);
             foreach (var c in cols) g.Columns.Add(c);
             return g;
         }
@@ -346,7 +345,7 @@ namespace Pharmacy.App
                 btn.SetValue(ContentControl.ContentProperty, act.Text);
                 btn.SetResourceReference(FrameworkElement.StyleProperty, act.Style);
                 btn.SetValue(Control.FontSizeProperty, 13.5);
-                btn.SetValue(Control.PaddingProperty, new Thickness(10, 4, 10, 5));
+                btn.SetValue(Control.PaddingProperty, new Thickness(6, 4, 6, 5));
                 btn.SetValue(FrameworkElement.MinHeightProperty, 30.0);
                 btn.SetValue(FrameworkElement.MarginProperty, new Thickness(5, 0, 0, 0));
                 btn.SetValue(FrameworkElement.CursorProperty, Cursors.Hand);
@@ -504,7 +503,7 @@ namespace Pharmacy.App
             try
             {
                 var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
-                panel.Children.Add(T(title, 19, true, isError ? Red : White, true));
+                panel.Children.Add(T(title, 19, true, isError ? Red : Ink, true));
                 var body = T(msg, 15.5, false, Ink, true);
                 body.Margin = new Thickness(0, 10, 0, 0);
                 panel.Children.Add(body);
