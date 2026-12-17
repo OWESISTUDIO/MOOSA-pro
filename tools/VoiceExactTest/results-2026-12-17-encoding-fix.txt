@@ -1,0 +1,151 @@
+Model (installer wala): /home/hatch/workspace/pharmacy-software/dist/PharmaPro/voice/ggml-base-q5_1.bin (56 MB)
+Whisper arguments: -l ur -nt -bs 5 -bo 1 -t 4 --prompt <halat ke hisaab se> (app walay)
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload-654dc00f.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 18.1 second (16kHz mono, app ke mic wala format)
+   VAD: record 15.7s, Whisper ko 11.8s (shor 0, bulandi 15359)
+
+-- Baat 1: file ke 1.1s se, record 11.8 second (2.2s khamoshi samet, jese app record karta hai)
+   Timing: whisper_print_timings:     load time =   388.83 ms
+   Timing: whisper_print_timings:     fallbacks =   0 p /   0 h
+   Timing: whisper_print_timings:      mel time =    65.12 ms
+   Timing: whisper_print_timings:   sample time =   729.94 ms /   314 runs (     2.32 ms per run)
+   Timing: whisper_print_timings:   encode time =  2183.07 ms /     1 runs (  2183.07 ms per run)
+   Timing: whisper_print_timings:   decode time =     0.00 ms /     1 runs (     0.00 ms per run)
+   Timing: whisper_print_timings:   batchd time =  3475.48 ms /   309 runs (    11.25 ms per run)
+   Timing: whisper_print_timings:   prompt time =  3082.98 ms /   128 runs (    24.09 ms per run)
+   Timing: whisper_print_timings:    total time = 10131.13 ms
+   Whisper waqt: 10.3 second
+   Panel: Suna: “کالپول چیرپ دار سے بروفین چیرپ بیس آگمنٹن چیرپ تیس ارڈسکاؤنٹ بارہ پرسنٹ کر دیں سب کے اوپر”
+   Log samjha: AddMedicine "calpol syrup" [dabba=10(bare) disc1=12%]
+   Log samjha: AddMedicine "brufen syrup" [dabba=20(bare) disc1=12%]
+   Log samjha: AddMedicine "augmentin syrup" [dabba=30(bare) disc1=12%]
+   Panel: Calpol Syp 100 ml bill mein shamil ho gayi. Total Rs 1,018.69.
+   Panel: Brufen Syp 120ml bill mein shamil ho gayi. Total Rs 3,412.29.
+   Panel: 'augmentin syrup' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. Augmentin Syp 156mg 90ml  [score 0.97]
+   Panel:    2. Augmentin Syp 312.5mg 90ml  [score 0.97]
+   Bill ab: Retail | 2 row | Total Rs 3,412.29 | CHOICE pending
+
+AAKHIR MEIN BILL: Retail | 2 row | Total Rs 3,412.29 | CHOICE pending
+   Calpol Syp 100 ml | Dabba 0 Loose 10 FreeDabba 0 FreeLoose 0 | Rate 115.76 Disc 12+0% GST 0%
+   Brufen Syp 120ml | Dabba 0 Loose 20 FreeDabba 0 FreeLoose 0 | Rate 136 Disc 12+0% GST 0%
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload.mp3
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 28.2 second (16kHz mono, app ke mic wala format)
+   VAD: record 25.6s, Whisper ko 20.7s (shor 3, bulandi 2565)
+
+-- Baat 1: file ke 0.6s se, record 20.7 second (2.2s khamoshi samet, jese app record karta hai)
+   Timing: whisper_print_timings:     load time =   213.42 ms
+   Timing: whisper_print_timings:     fallbacks =   0 p /   0 h
+   Timing: whisper_print_timings:      mel time =    84.82 ms
+   Timing: whisper_print_timings:   sample time =   994.79 ms /   419 runs (     2.37 ms per run)
+   Timing: whisper_print_timings:   encode time =  2520.06 ms /     1 runs (  2520.06 ms per run)
+   Timing: whisper_print_timings:   decode time =     4.30 ms /     1 runs (     4.30 ms per run)
+   Timing: whisper_print_timings:   batchd time =  3794.94 ms /   413 runs (     9.19 ms per run)
+   Timing: whisper_print_timings:   prompt time =   824.74 ms /   128 runs (     6.44 ms per run)
+   Timing: whisper_print_timings:    total time =  8624.78 ms
+   Whisper waqt: 8.7 second
+   Panel: Suna: “بروفین پانچ دسکاؤنٹ بارہ برسنٹ اور دو برسنٹ فری میں ایک اور کالپول سیرپ تین اور پانچ فری میں دس پرسنٹ دسکاؤنٹ اور اس کوجوہ پرنٹ کردو پر”
+   Log samjha: AddMedicine "brufen" [dabba=5(bare) freeDabba=1 disc1=12% disc2=2%]
+   Log samjha: AddMedicine "calpol syrup" [dabba=3(bare) freeDabba=5 disc1=10%]
+   Log samjha: Print
+   Panel: 'brufen' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. Brufen Syp 120ml  [score 0.92]
+   Panel:    2. Brufen Tab 200mg  (Pack x100)  [score 0.92]
+   Panel:    3. Brufen Tab 400mg  (Pack x250)  [score 0.92]
+   Panel:    4. Brufen Tab 600mg  (Pack x36)  [score 0.92]
+   Panel:    5. Brufen Cream 30g  [score 0.92]
+   Bill ab: Retail | 0 row | Total Rs 0 | CHOICE pending | baqi queue: AddMedicine "calpol syrup", Print
+
+AAKHIR MEIN BILL: Retail | 0 row | Total Rs 0 | CHOICE pending | baqi queue: AddMedicine "calpol syrup", Print
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 6.1 second (16kHz mono, app ke mic wala format)
+   VAD: record 4.4s, Whisper ko 2.4s (shor 4, bulandi 9465)
+
+-- Baat 1: file ke 0.3s se, record 2.4 second (2.2s khamoshi samet, jese app record karta hai)
+   Timing: whisper_print_timings:     load time =   216.76 ms
+   Timing: whisper_print_timings:     fallbacks =   0 p /   0 h
+   Timing: whisper_print_timings:      mel time =     7.53 ms
+   Timing: whisper_print_timings:   sample time =   111.88 ms /    56 runs (     2.00 ms per run)
+   Timing: whisper_print_timings:   encode time =  1290.74 ms /     1 runs (  1290.74 ms per run)
+   Timing: whisper_print_timings:   decode time =     3.46 ms /     1 runs (     3.46 ms per run)
+   Timing: whisper_print_timings:   batchd time =   272.41 ms /    50 runs (     5.45 ms per run)
+   Timing: whisper_print_timings:   prompt time =   717.10 ms /   128 runs (     5.60 ms per run)
+   Timing: whisper_print_timings:    total time =  2767.61 ms
+   Whisper waqt: 2.9 second
+   Panel: Suna: “بروفین دیرپ دس”
+   Log samjha: AddMedicine "brufen syrup" [dabba=10(bare)]
+   Panel: Brufen Syp 120ml bill mein shamil ho gayi. Total Rs 1,360.
+   Bill ab: Retail | 1 row | Total Rs 1,360
+
+AAKHIR MEIN BILL: Retail | 1 row | Total Rs 1,360
+   Brufen Syp 120ml | Dabba 0 Loose 10 FreeDabba 0 FreeLoose 0 | Rate 136 Disc 0+0% GST 0%
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload-182982fc.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 6.2 second (16kHz mono, app ke mic wala format)
+   VAD: record 4.8s, Whisper ko 2.7s (shor 3, bulandi 12433)
+
+-- Baat 1: file ke 0.3s se, record 2.7 second (2.2s khamoshi samet, jese app record karta hai)
+   Timing: whisper_print_timings:     load time =    80.40 ms
+   Timing: whisper_print_timings:     fallbacks =   0 p /   0 h
+   Timing: whisper_print_timings:      mel time =    15.94 ms
+   Timing: whisper_print_timings:   sample time =    43.35 ms /    51 runs (     0.85 ms per run)
+   Timing: whisper_print_timings:   encode time =  1254.68 ms /     1 runs (  1254.68 ms per run)
+   Timing: whisper_print_timings:   decode time =     2.18 ms /     1 runs (     2.18 ms per run)
+   Timing: whisper_print_timings:   batchd time =   432.70 ms /    45 runs (     9.62 ms per run)
+   Timing: whisper_print_timings:   prompt time =   637.69 ms /   128 runs (     4.98 ms per run)
+   Timing: whisper_print_timings:    total time =  2674.82 ms
+   Whisper waqt: 2.7 second
+   Panel: Suna: “بروفین سیرپ دس”
+   Log samjha: AddMedicine "brufen syrup" [dabba=10(bare)]
+   Panel: Brufen Syp 120ml bill mein shamil ho gayi. Total Rs 1,360.
+   Bill ab: Retail | 1 row | Total Rs 1,360
+
+AAKHIR MEIN BILL: Retail | 1 row | Total Rs 1,360
+   Brufen Syp 120ml | Dabba 0 Loose 10 FreeDabba 0 FreeLoose 0 | Rate 136 Disc 0+0% GST 0%
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload-baad845f.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 12.6 second (16kHz mono, app ke mic wala format)
+   VAD: record 8.6s, Whisper ko 7.0s (shor 16, bulandi 9727)
+
+-- Baat 1: file ke 0.5s se, record 7.0 second (2.2s khamoshi samet, jese app record karta hai)
+   Timing: whisper_print_timings:     load time =   129.08 ms
+   Timing: whisper_print_timings:     fallbacks =   0 p /   0 h
+   Timing: whisper_print_timings:      mel time =    41.21 ms
+   Timing: whisper_print_timings:   sample time =   310.88 ms /   131 runs (     2.37 ms per run)
+   Timing: whisper_print_timings:   encode time =  1095.60 ms /     1 runs (  1095.60 ms per run)
+   Timing: whisper_print_timings:   decode time =     0.00 ms /     1 runs (     0.00 ms per run)
+   Timing: whisper_print_timings:   batchd time =  1039.78 ms /   126 runs (     8.25 ms per run)
+   Timing: whisper_print_timings:   prompt time =   525.05 ms /   128 runs (     4.10 ms per run)
+   Timing: whisper_print_timings:    total time =  3299.90 ms
+   Whisper waqt: 3.3 second
+   Panel: Suna: “نیو بل بنائی اوڈ سیل بل بنائی پیناڈول”
+   Log samjha: NewBill [mode=Wholesale]
+   Log samjha: AddMedicine "panadol" [mode=Wholesale]
+   Panel: Naya bill tayyar hai. Wholesale mode lag gaya.
+   Panel: 'panadol' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. PANADOL TAB  (Pack x200)  [score 0.92]
+   Panel:    2. Panadol-CF Tab  (Pack x100)  [score 0.92]
+   Panel:    3. PANADOL NIGHT TAB  (Pack x20)  [score 0.92]
+   Panel:    4. Panadol Syp 120ml  [score 0.92]
+   Panel:    5. PANADOL ULTRA TAB  (Pack x20)  [score 0.92]
+   Bill ab: Wholesale | 0 row | Total Rs 0 | CHOICE pending
+
+AAKHIR MEIN BILL: Wholesale | 0 row | Total Rs 0 | CHOICE pending

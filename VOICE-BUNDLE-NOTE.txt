@@ -1,0 +1,17 @@
+MOOSApro 1.47.0 source + post-v1.47 voice fix (2026-12-17)
+- ??? encoding fix: Whisper arguments UTF-8 file ("@file") se
+  jate hain; Windows command-line par Urdu prompt "???" ban
+  jata tha aur transcript bhi "??? ???" ata tha.
+- Typed "discount 12 our 2" fix: our/or = aur, doosra
+  discount bina percent ke bhi Disc2.
+- Installer is fix ke sath abhi NAHI bana (FAISAL ke kehne
+  par banega). Version abhi 1.47.0 hi hai.
+
+Is zip mein jaan boojh kar NAHI hain:
+- voice-bundle binaries (whisper-cli.exe, whisper.dll,
+  ggml*.dll, MSVCP140/VCRUNTIME140/VCRUNTIME140_1/VCOMP140
+  DLLs, ggml-base-q5_1.bin ~57MB model) — installer banate
+  waqt voice-bundle/ se voice folder mein jate hain.
+- pharmacy-seed.db (23,012 medicines seed)
+- private key (kabhi zip/GitHub mein nahi)
+- bin/obj/dist output

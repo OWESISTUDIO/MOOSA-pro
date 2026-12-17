@@ -18,6 +18,16 @@ namespace Pharmacy.App
         private readonly Dictionary<string, Button> _navBtns = new Dictionary<string, Button>();
         private string _current = "";
         private BillingView _billing;
+        private bool _todaySaleOpen;
+        private Button _undoBtn, _redoBtn;
+        private VoiceAssistant _voice;
+        private Button _voiceBtn;
+        private Border _toast;
+        private TextBlock _toastText;
+        private DispatcherTimer _toastTimer;
+        private bool _undoCloseScheduled;
+        private static MainWindow _instance;
+        private static bool _undoKeysRegistered;
 
         public MainWindow()
         {
@@ -26,8 +36,11 @@ namespace Pharmacy.App
 #if NORDIC_PREVIEW
             Title += "   •   PREVIEW";
 #endif
+            _instance = this;
+            RegisterUndoKeys();
             Build();
             ShowView("Billing");
+            RefreshUndoButtons();
             var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
             timer.Tick += delegate { TickClock(); };
             timer.Start();
@@ -42,6 +55,10 @@ namespace Pharmacy.App
             };
             Closed += delegate
             {
+                // Voice ka sunne wala thread peeche na chalta
+                // rahe — band hoti window par wohi crash ki
+                // wajah ban sakta tha.
+                try { if (_voice != null) _voice.TurnOff(); } catch { }
                 // Logout path reopens login itself; plain close = exit app.
                 if (!_loggingOut) Application.Current.Shutdown();
             };
@@ -97,12 +114,17 @@ namespace Pharmacy.App
             };
             ((TextBlock)mark.Child).HorizontalAlignment = HorizontalAlignment.Center;
             _shopName = Ui.T(App.PharmacyDisplayName, 16.5, true, Ui.White);
-            _shopName.MaxWidth = 340;
+            // Lamba naam + trial chip mil kar clock/user ko right se
+            // kaat dete thay (1093 logical width) — naam sikure,
+            // poora naam tooltip mein hai.
+            _shopName.MaxWidth = 220;
             _shopName.TextTrimming = TextTrimming.CharacterEllipsis;
             _shopName.ToolTip = App.PharmacyDisplayName;
             _brandSuffix = Ui.T(string.IsNullOrWhiteSpace(App.PharmacyName)
                 ? "   Billing Counter" : "   MOOSApro · Billing Counter",
                 11.5, false, Ui.OnTealMuted);
+            _brandSuffix.MaxWidth = 150;
+            _brandSuffix.TextTrimming = TextTrimming.CharacterEllipsis;
             var brandText = Ui.Row(_shopName, _brandSuffix);
             brandText.Margin = new Thickness(9, 0, 0, 0);
             brandText.VerticalAlignment = VerticalAlignment.Center;
@@ -118,7 +140,11 @@ namespace Pharmacy.App
             {
                 var chip = Ui.Btn(
                     (lic.Status == LicenseStatus.Trial ? "Trial · " : "License · ") + lic.DaysLeft + " din",
-                    "GhostBtn");
+                    // ChipBtn: hover/press sirf opacity hai, is liye
+                    // amber text har halat mein parha jata hai
+                    // (GhostBtn ka dark press local text ko ghayab
+                    // kar deta tha).
+                    "ChipBtn");
                 chip.Background = Ui.AmberBg;
                 chip.Foreground = Ui.B("#8A5A08");
                 chip.FontSize = 12;
@@ -130,6 +156,38 @@ namespace Pharmacy.App
                 chip.Click += delegate { new ActivationWindow(true).ShowDialog(); };
                 right.Children.Add(chip);
             }
+
+            // Undo / Redo (FAISAL: poore software mein) — chhote
+            // chip button, tooltip mein likha ayega ke kya wapis
+            // hoga. Ctrl+Z / Ctrl+Y bhi chalta hai.
+            _undoBtn = Ui.Btn("↩ Undo", "ChipBtn");
+            _redoBtn = Ui.Btn("↪ Redo", "ChipBtn");
+            foreach (var b in new[] { _undoBtn, _redoBtn })
+            {
+                b.FontSize = 12;
+                b.MinHeight = 24;
+                b.Padding = new Thickness(10, 2, 10, 3);
+                b.Margin = new Thickness(0, 0, 6, 0);
+                b.VerticalAlignment = VerticalAlignment.Center;
+                b.Focusable = false;
+            }
+            _redoBtn.Margin = new Thickness(0, 0, 14, 0);
+            _undoBtn.Click += delegate { DoUndo(); };
+            _redoBtn.Click += delegate { DoRedo(); };
+            // Voice Assistant (FAISAL: Jarvis tarz) — bolen,
+            // kaam screen par hota dikhe. Ctrl+M bhi.
+            _voiceBtn = Ui.Btn("🎙 Voice", "ChipBtn");
+            _voiceBtn.FontSize = 12;
+            _voiceBtn.MinHeight = 24;
+            _voiceBtn.Padding = new Thickness(10, 2, 10, 3);
+            _voiceBtn.Margin = new Thickness(0, 0, 6, 0);
+            _voiceBtn.VerticalAlignment = VerticalAlignment.Center;
+            _voiceBtn.Focusable = false;
+            _voiceBtn.ToolTip = "Voice Assistant — Urdu mein bolen, kaam screen par hoga (Ctrl+M)";
+            _voiceBtn.Click += delegate { ToggleVoice(); };
+            right.Children.Add(_voiceBtn);
+            right.Children.Add(_undoBtn);
+            right.Children.Add(_redoBtn);
 
             _clockTime = Ui.T("", 14, true, Ui.White);
             _clockDate = Ui.T("", 11.5, false, Ui.OnTealMuted);
@@ -152,17 +210,23 @@ namespace Pharmacy.App
             };
             ((TextBlock)avatar.Child).HorizontalAlignment = HorizontalAlignment.Center;
             var userLabel = Ui.T(App.UserName + "  ▾", 13.5, true, Ui.White);
-            userLabel.MaxWidth = 150;
+            userLabel.MaxWidth = 110;
             userLabel.TextTrimming = TextTrimming.CharacterEllipsis;
             userLabel.Margin = new Thickness(8, 0, 0, 0);
             var userBtn = new Border
             {
                 Background = Brushes.Transparent,
+                BorderBrush = Brushes.Transparent,
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(6, 3, 6, 3),
                 Cursor = Cursors.Hand,
+                // Keyboard se bhi Logout tak rasta: Tab se yahan ayen,
+                // Enter/Space se menu khule (pehle sirf mouse tha).
+                Focusable = true,
                 VerticalAlignment = VerticalAlignment.Center,
-                ToolTip = App.UserName + " (" + (App.IsAdmin ? "Admin" : "User") + ")",
+                ToolTip = App.UserName + " (" + (App.IsAdmin ? "Admin" : "User") +
+                          ") — menu ke liye click ya Enter",
                 Child = Ui.Row(avatar, userLabel)
             };
             var menu = new ContextMenu();
@@ -192,13 +256,33 @@ namespace Pharmacy.App
             mLogout.Click += delegate { Logout(true); };
             menu.Items.Add(mLogout);
             userBtn.ContextMenu = menu;
-            userBtn.MouseEnter += delegate { userBtn.Background = Ui.Teal700; };
-            userBtn.MouseLeave += delegate { userBtn.Background = Brushes.Transparent; };
-            userBtn.MouseLeftButtonUp += delegate
+            Action openUserMenu = delegate
             {
                 menu.PlacementTarget = userBtn;
                 menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
                 menu.IsOpen = true;
+            };
+            userBtn.MouseEnter += delegate { userBtn.Background = Ui.Teal700; };
+            userBtn.MouseLeave += delegate
+            {
+                if (!userBtn.IsKeyboardFocused)
+                    userBtn.Background = Brushes.Transparent;
+            };
+            userBtn.MouseLeftButtonUp += delegate { openUserMenu(); };
+            userBtn.GotKeyboardFocus += delegate
+            {
+                userBtn.Background = Ui.Teal700;
+                userBtn.BorderBrush = Ui.White;
+            };
+            userBtn.LostKeyboardFocus += delegate
+            {
+                userBtn.Background = Brushes.Transparent;
+                userBtn.BorderBrush = Brushes.Transparent;
+            };
+            userBtn.KeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter || e.Key == Key.Space)
+                { openUserMenu(); e.Handled = true; }
             };
             right.Children.Add(userBtn);
 
@@ -243,11 +327,49 @@ namespace Pharmacy.App
             _host = new ContentControl { Background = Ui.Bg };
             root.Children.Add(_host);
 
+            // Undo/Redo ka chhota sa message neeche — modal nahi,
+            // kaam roke baghair khud ghayab ho jata hai.
+            _toastText = Ui.T("", 13.5, true, Ui.White);
+            _toast = new Border
+            {
+                Background = Ui.Teal800,
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(16, 9, 16, 10),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 0, 22),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+                Child = _toastText
+            };
+            Root.Children.Add(_toast);
+            _voice = new VoiceAssistant(this);
+            Root.Children.Add(_voice.Panel);
+            _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            _toastTimer.Tick += delegate { _toastTimer.Stop(); _toast.Visibility = Visibility.Collapsed; };
+
             PreviewKeyDown += OnGlobalKey;
         }
 
         // Shortcuts are hidden by default (FAISAL: neeche wala bar always na
         // dikhao) — F1 ya top-bar button se ye panel khulta hai, Esc se band.
+        public void ToggleVoice()
+        {
+            if (_voice == null) return;
+            _voice.Toggle();
+            _voiceBtn.Content = _voice.IsOn ? "🎙 Voice ON" : "🎙 Voice";
+        }
+
+        public void VoiceShowShortcuts() { ShowShortcuts(); }
+
+        public void VoiceSearchMedicines(string query)
+        {
+            UserControl view;
+            var mv = _views.TryGetValue("Medicines", out view)
+                ? view as MedicinesStockView : null;
+            if (mv != null) mv.SetSearch(query);
+        }
+
         private void ShowShortcuts()
         {
             var panel = new StackPanel();
@@ -255,35 +377,57 @@ namespace Pharmacy.App
             panel.Children.Add(Ui.T("Shortcuts active screen ke hisaab se badalte hain.",
                 13.5, false, Ui.Muted, true));
 
-            AddShortcutGroup(panel, "Purchases", new[] { new[]{"F3 / F4 / F6","Search / Supplier / Paid"}, new[]{"F8 / F12","TP History / Save Purchase"}, new[]{"Ctrl+Del","Remove row"}, new[]{"Expiry","0827 = 08/2027"} });
+            AddShortcutGroup(panel, "Purchases", new[]
+            {
+                new[]{"Ctrl+F / F4 / F6","Search / Supplier / Paid"},
+                new[]{"F2","Purani Purchases / Hold mein select purchase kholen (Modify / Open); Nayi Purchase mein pehli row ki qty"},
+                new[]{"F3","Select dawai ki Edit (rates waghaira) — sirf Nayi Purchase mein"},
+                new[]{"F8","Purchase History (dawai kitne ki aayi, TP) — sirf Nayi Purchase mein"},
+                new[]{"F12 / Ctrl+S","Save Purchase — sirf Nayi Purchase mein (Purani/Hold par message ayega)"},
+                new[]{"Esc","Purani Purchases / Hold se wapis Nayi Purchase; khula dropdown pehle band"},
+                new[]{"Del / Ctrl+Del","Select dawai hatayen — confirmation ayegi, Enter = Haan"},
+                new[]{"Expiry","0827 = 08/2027"},
+            });
             AddShortcutGroup(panel, "Billing", new[]
             {
                 new[] { "F2", "Naya Bill" },
-                new[] { "F3 / Ctrl+F", "Dawai Search" },
+                new[] { "Ctrl+F", "Dawai Search" },
+                new[] { "F3", "Select dawai ki Edit (rates waghaira)" },
                 new[] { "F4", "Draft Save" },
                 new[] { "F7", "Aakhri bill ki copy (repeat bill)" },
-                new[] { "F8", "Purchase Rate History (select dawai, latest oopar)" },
-                new[] { "F9", "Rate History (party ke purane rates)" },
+                new[] { "F8", "Purchase History — select dawai hamen kitne ki aayi (TP, discount, net rate)" },
+                new[] { "F9", "Wholesale Rate History — sab wholesalers ko kitne rate par di (F6 bhi); Enter se rate lag jaye" },
+                new[] { "F10", "Today Sale — aaj ke bill, Open / Modify / Print" },
                 new[] { "F12", "Print Bill" },
                 new[] { "Ctrl+S", "Save Bill (bina print)" },
-                new[] { "↑ ↓", "Bill ki row select" },
+                new[] { "← →", "Bill row ke khaanon mein aage/peeche" },
+                new[] { "↑ ↓", "Oopar/neeche wali dawai ka wohi khaana (field mein hon to); warna row select" },
                 new[] { "+ / −", "Select row ki qty barhayen / ghatayen" },
-                new[] { "Del", "Select row hatayen" },
-                new[] { "Enter", "Bill row: Qty → Rate → Discounts → Free (Loose, Dabba) → GST → Search" },
-                new[] { "↓", "Agla khaana (field)" },
-                new[] { "↑", "Pichla khaana (field)" },
+                new[] { "Del", "Select dawai bill se hatayen — confirmation ayegi, Enter = Haan" },
+                new[] { "Enter", "Bill row: Dabba → Loose → Rate → Discounts → Free (Dabba, Loose) → GST → Search" },
+            });
+            AddShortcutGroup(panel, "Medicines & Stock", new[]
+            {
+                new[] { "F3", "Select dawai ki Edit (rates waghaira)" },
+                new[] { "F8", "Purchase History — select dawai hamen kitne ki aayi (TP, discount, net rate)" },
             });
             AddShortcutGroup(panel, "Reports", new[]
             {
-                new[] { "F8", "Report Download — period + PDF/Excel (Admin; Billing/Medicines par purchase rate)" },
+                new[] { "F8", "Report Download — period + PDF/Excel (Admin; Billing/Purchases/Medicines par purchase history)" },
             });
             AddShortcutGroup(panel, "General", new[]
             {
+                new[] { "Ctrl+Z", "Undo — aakhri action wapis (bill modify, purchase, dawai delete, payment, sab). Saved bill undo se nahi hatega" },
+                new[] { "Ctrl+Y", "Redo — undo kiya hua action dobara (Ctrl+Shift+Z bhi)" },
+                new[] { "Ctrl+M", "Voice Assistant on/off — Urdu mein bolen (wholesale bill banao, dawai + discount, print karo), kaam screen par hoga" },
                 new[] { "F1", "Ye Shortcuts panel" },
                 new[] { "F5", "Screen taaza (refresh) karen" },
+                new[] { "F10", "Today Sale report (har screen se)" },
                 new[] { "Ctrl+Tab", "Agli screen (tab) par jayen" },
-                new[] { "Enter", "Har form mein agla khaana; aakhri par Save" },
-                new[] { "Esc", "Wapis Billing par / panel band" },
+                new[] { "Enter / ← →", "Har form/row mein agla/pichla khaana; aakhri par Enter = Save. Button par Enter = wahi button" },
+                new[] { "↑ ↓", "Oopar/neeche wali row ka wohi khaana; list mein row badlen, Right se Open/Modify/Print buttons par jayen" },
+                new[] { "Tab / Shift+Tab", "Har button/khaane tak keyboard se; Ctrl+Tab / Ctrl+Shift+Tab = agli/pichli screen" },
+                new[] { "Esc", "Khula dropdown / menu / panel pehle band; warna wapis Billing par" },
             });
 
             var close = Ui.Btn("Band Karen  (Esc)");
@@ -347,15 +491,36 @@ namespace Pharmacy.App
             foreach (var kv in _navBtns)
             {
                 bool active = kv.Key == key;
-                kv.Value.Background = active ? Ui.Teal600 : Brushes.Transparent;
-                kv.Value.Foreground = Ui.White;
-                // Active tab ke neeche teal lakeer — sirf halka rang
-                // kabhi kabhi nazar nahi ata tha.
-                kv.Value.BorderBrush = active ? Ui.Teal500 : Brushes.Transparent;
+                // Active halat sirf Tag se: Background/Foreground
+                // local set karne se NavBtn ka hover trigger haar
+                // jata tha aur halki hover background par safed
+                // text nazar nahi ata tha (FAISAL). Rang/lakeer
+                // App.xaml ke NavBtn template mein hain.
+                kv.Value.Tag = active ? "active" : null;
             }
             var iv = view as IView;
             if (iv != null) iv.Refresh();
+            RefreshUndoButtons();
             if (key == "Billing" && _billing != null) _billing.FocusSearch();
+            // Har screen khulte hi keyboard us ke pehle khaane par
+            // (search/supplier/date) — mouse ki zaroorat nahi.
+            else Ui.FocusFirstInput(view);
+        }
+
+        // Voice reports: period sath khule (hafta/mahina/aaj).
+        // Billing view cache mein rehta hai — adhoora bill
+        // reports dekhne se khatam nahi hota.
+        public void ShowReports(string period)
+        {
+            ShowView("Reports");
+            var v = _views["Reports"] as ReportsView;
+            if (v != null && !string.IsNullOrEmpty(period))
+                v.SetPeriod(period);
+        }
+
+        public bool VoiceHasUnsavedBill
+        {
+            get { return _billing != null && _billing.HasUnsavedBill; }
         }
 
         // Billing chips se merged screen sahi filter ke sath khule.
@@ -401,6 +566,7 @@ namespace Pharmacy.App
                             "Logout karen? (bill khatam ho jayega)"))
                 return;
             if (confirm && !Ui.Confirm("Logout karen?")) return;
+            try { if (_voice != null) _voice.TurnOff(); } catch { }
             _loggingOut = true;
             App.UserName = "";
             App.UserRole = Role.User;
@@ -408,21 +574,331 @@ namespace Pharmacy.App
             Close();
         }
 
+
+        // F10 Today Sale (FAISAL): aaj ki sale ki detail window.
+        // Summary oopar, aaj ke tamam bill neeche (latest oopar),
+        // har row par Open / Modify / Print. F5 ya F10 dobara
+        // dabane se taaza (update) ho jati hai, Esc band.
+        public void ShowTodaySale()
+        {
+            if (_todaySaleOpen) return;
+            _todaySaleOpen = true;
+            try
+            {
+                var panel = new DockPanel { Margin = new Thickness(22, 18, 22, 18) };
+                var summary = Ui.T("", 15, true, Ui.Ink, true);
+                var head = Ui.Col(
+                    Ui.T("Today Sale — " + DateTime.Today.ToString("dd MMM yyyy"), 21, true, Ui.Ink),
+                    summary);
+                head.Margin = new Thickness(0, 0, 0, 12);
+                DockPanel.SetDock(head, Dock.Top);
+                panel.Children.Add(head);
+
+                var close = Ui.Btn("Band Karen (Esc)", "GhostBtn");
+                close.MinHeight = 44;
+                var refreshBtn = Ui.Btn("Taaza Karen (F5)", "OutlineBtn");
+                refreshBtn.MinHeight = 44;
+                refreshBtn.Margin = new Thickness(0, 0, 10, 0);
+                var btnRow = Ui.Row(refreshBtn, close);
+                btnRow.HorizontalAlignment = HorizontalAlignment.Right;
+                btnRow.Margin = new Thickness(0, 12, 0, 0);
+                DockPanel.SetDock(btnRow, Dock.Bottom);
+                panel.Children.Add(btnRow);
+
+                Window dialog = null;
+                DataGrid grid = null;
+                Action load = delegate
+                {
+                    try
+                    {
+                        var bills = App.Db.BillsOnDate(DateTime.Today, 500);
+                        var report = App.Db.BuildReport(DateTime.Today, DateTime.Today);
+                        decimal baqi = 0m;
+                        var vms = new List<BillVm>();
+                        foreach (var b in bills)
+                        {
+                            vms.Add(new BillVm(b));
+                            if (b.Status != "Returned") baqi += b.Total - b.Paid;
+                        }
+                        summary.Text = "Bills: " + report.Bills +
+                            "    ·    Aaj ki Sale: " + Ui.Rs(report.Sales) +
+                            "    ·    Baqi (udhaar): " + Ui.Rs(baqi) +
+                            "    ·    Returns: " + Ui.Rs(report.ReturnsAmount) +
+                            (App.IsAdmin
+                                ? "    ·    Net Profit: " + Ui.Rs(report.NetProfit)
+                                : "");
+                        grid.ItemsSource = vms;
+                        if (vms.Count > 0) grid.SelectedIndex = 0;
+                    }
+                    catch (Exception ex) { Ui.Err(ex); }
+                };
+                Func<BillVm, BillRecord> full = delegate(BillVm vm)
+                {
+                    if (vm == null) { Ui.Err("Pehle bill select karen."); return null; }
+                    try { return App.Db.GetBill(vm.B.Id); }
+                    catch (Exception ex) { Ui.Err(ex); return null; }
+                };
+                Action<BillVm> openBill = delegate(BillVm vm)
+                {
+                    var bill = full(vm);
+                    if (bill != null) Dialogs.ViewBill(bill);
+                    load();
+                };
+                Action<BillVm> printBill = delegate(BillVm vm)
+                {
+                    var bill = full(vm);
+                    if (bill != null) PrintService.PreviewAndPrint(bill);
+                    load();
+                };
+                Action<BillVm> modifyBill = delegate(BillVm vm)
+                {
+                    var bill = full(vm);
+                    if (bill == null) return;
+                    if (bill.Status == "Returned")
+                    {
+                        Ui.Err("Return shuda bill modify nahi ho sakta.");
+                        return;
+                    }
+                    if (Billing.HasUnsavedBill &&
+                        !Ui.Confirm("Billing mein adhoora bill hai jo save nahi hua. Bill modify kholen? (mojooda bill khatam ho jayega)"))
+                        return;
+                    if (dialog != null) dialog.DialogResult = true;
+                    ShowView("Billing");
+                    Billing.LoadBillForEdit(bill);
+                };
+
+                // Fixed 790 + Customer star (min 150) = 940 < dialog ke
+                // andar ~988 — Print button right se kata na ho
+                // (pehle 854+150=1004, ~16px clip tha).
+                grid = Ui.Grid(
+                    Ui.Col("Bill", "BillNoText", 58),
+                    Ui.Col("Time", "DateText", 138),
+                    Ui.Col("Customer / Party", "CustomerText", 0),
+                    Ui.Col("Type", "TypeText", 84),
+                    Ui.Col("Total", "TotalText", 106, null, true),
+                    Ui.Col("Baqi", "DueText", 96, null, true),
+                    Ui.Col("Status", "StatusText", 84),
+                    Ui.ActionsCol(224,
+                        new Ui.RowAction("Open", "GhostBtn",
+                            delegate(object vm) { openBill(vm as BillVm); }),
+                        new Ui.RowAction("Modify", "OutlineBtn",
+                            delegate(object vm) { modifyBill(vm as BillVm); }),
+                        new Ui.RowAction("Print", "PrimaryBtn",
+                            delegate(object vm) { printBill(vm as BillVm); })));
+                grid.MouseDoubleClick += delegate { openBill(grid.SelectedItem as BillVm); };
+                var card = Ui.Card(grid, 6);
+                card.Background = Ui.Mint50;
+                panel.Children.Add(card);
+
+                dialog = Ui.MakeDialog("Today Sale (F10) — MOOSApro", panel, 1060, 600);
+                dialog.MaxHeight = SystemParameters.WorkArea.Height - 16;
+                dialog.ResizeMode = ResizeMode.NoResize;
+                close.Click += delegate { dialog.DialogResult = false; };
+                refreshBtn.Click += delegate { load(); };
+                dialog.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
+                {
+                    if (e.Key == Key.Escape) { dialog.DialogResult = false; e.Handled = true; }
+                    else if (e.Key == Key.F5 || e.Key == Key.F10) { load(); e.Handled = true; }
+                    // Tab se Print/Modify/Band Karen par Enter = wahi
+                    // button, bill Open nahi.
+                    else if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                    { openBill(grid.SelectedItem as BillVm); e.Handled = true; }
+                };
+                dialog.Loaded += delegate { load(); grid.Focus(); };
+                dialog.ShowDialog();
+                // Window band honay par peeche wali screen bhi taaza.
+                UserControl cur;
+                if (_views.TryGetValue(_current, out cur))
+                {
+                    var iv = cur as IView;
+                    if (iv != null) iv.Refresh();
+                }
+            }
+            finally { _todaySaleOpen = false; }
+        }
+
+        // ---------- Undo / Redo (poora software) ----------
+        // Ctrl+Z / Ctrl+Y har window mein (dialogs samet), lekin
+        // text khaane mein likhte waqt nahi — wahan likhai ka
+        // apna undo chale. Har key/click ke baad mojooda action
+        // ka group band ho jata hai, taake ek action = ek undo.
+        private static void RegisterUndoKeys()
+        {
+            if (_undoKeysRegistered) return;
+            _undoKeysRegistered = true;
+            EventManager.RegisterClassHandler(typeof(Window),
+                Keyboard.PreviewKeyDownEvent, new KeyEventHandler(delegate(object s, KeyEventArgs e)
+                {
+                    var main = _instance;
+                    if (main == null) return;
+                    bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
+                    bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                    bool inText = Keyboard.FocusedElement is TextBox ||
+                                  Keyboard.FocusedElement is PasswordBox;
+                    // Search khaana khaali ho to hati hui row ka
+                    // undo wahan se bhi chale (row hat-te hi focus
+                    // search par aata hai).
+                    var focusedBox = Keyboard.FocusedElement as TextBox;
+                    bool emptySearch = focusedBox != null &&
+                        (focusedBox.Tag as string) == "search" &&
+                        focusedBox.Text.Trim().Length == 0;
+                    if (ctrl && e.Key == Key.Z && !shift && (!inText || emptySearch))
+                    { main.DoUndo(); e.Handled = true; return; }
+                    if (ctrl && (e.Key == Key.Y || (e.Key == Key.Z && shift)) &&
+                        (!inText || emptySearch))
+                    { main.DoRedo(); e.Handled = true; return; }
+                    main.ScheduleCloseUndoGroup();
+                }));
+            EventManager.RegisterClassHandler(typeof(Window),
+                Mouse.PreviewMouseDownEvent, new MouseButtonEventHandler(delegate
+                {
+                    if (_instance != null) _instance.ScheduleCloseUndoGroup();
+                }));
+        }
+
+        private void ScheduleCloseUndoGroup()
+        {
+            if (_undoCloseScheduled) return;
+            _undoCloseScheduled = true;
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
+            {
+                _undoCloseScheduled = false;
+                try { App.Db.CloseUndoGroup(); } catch { }
+                RefreshUndoButtons();
+            }));
+        }
+
+        private void RefreshUndoButtons()
+        {
+            if (_undoBtn == null) return;
+            try
+            {
+                string undo = App.Db.NextUndoLabel;
+                string redo = App.Db.NextRedoLabel;
+                _undoBtn.IsEnabled = undo != null;
+                _redoBtn.IsEnabled = redo != null;
+                _undoBtn.Opacity = undo != null ? 1 : 0.45;
+                _redoBtn.Opacity = redo != null ? 1 : 0.45;
+                _undoBtn.ToolTip = undo == null
+                    ? "Undo karne ke liye kuch nahi (Ctrl+Z)"
+                    : App.Db.NextUndoIsSavedBill
+                        ? "Saved bill undo se nahi hatega — Modify ya Sale Return use karen"
+                        : undo + " undo karen (Ctrl+Z)";
+                _redoBtn.ToolTip = redo == null
+                    ? "Redo karne ke liye kuch nahi (Ctrl+Y)"
+                    : redo + " redo karen (Ctrl+Y)";
+            }
+            catch { }
+        }
+
+        private void ShowToast(string msg)
+        {
+            if (_toast == null) return;
+            _toastText.Text = msg;
+            _toast.Visibility = Visibility.Visible;
+            _toastTimer.Stop();
+            _toastTimer.Start();
+        }
+
+        public void RefreshCurrentView()
+        {
+            UserControl cur;
+            if (_views.TryGetValue(_current, out cur))
+            {
+                var iv = cur as IView;
+                if (iv != null) iv.Refresh();
+            }
+        }
+
+        // Bill/purchase ki hati hui row pehle wapis aye —
+        // wahi sab se aakhri action tha.
+        private bool TryLocalUndoRedo(bool redo)
+        {
+            if (_current == "Billing" && _billing != null)
+                return redo ? _billing.TryLocalRedo() : _billing.TryLocalUndo();
+            if (_current == "Purchases")
+            {
+                UserControl view;
+                var purchases = _views.TryGetValue("Purchases", out view)
+                    ? view as PurchasesView : null;
+                if (purchases != null)
+                    return redo ? purchases.TryLocalRedo() : purchases.TryLocalUndo();
+            }
+            return false;
+        }
+
+        public void DoUndo()
+        {
+            try
+            {
+                if (TryLocalUndoRedo(false)) { RefreshUndoButtons(); return; }
+                if (App.Db.NextUndoIsSavedBill)
+                {
+                    ShowToast("Saved bill undo se nahi hatega — galti ho to Modify ya Sale Return use karen.");
+                    RefreshUndoButtons();
+                    return;
+                }
+                string label = App.Db.PerformUndo();
+                if (label == null) { ShowToast("Undo karne ke liye kuch nahi hai."); }
+                else
+                {
+                    RefreshCurrentView();
+                    ShowToast("↩ " + label + " undo ho gaya — Ctrl+Y se wapis aa jayega.");
+                }
+            }
+            catch (Exception ex) { Ui.Err(ex); }
+            RefreshUndoButtons();
+        }
+
+        public void DoRedo()
+        {
+            try
+            {
+                if (TryLocalUndoRedo(true)) { RefreshUndoButtons(); return; }
+                string label = App.Db.PerformRedo();
+                if (label == null) { ShowToast("Redo karne ke liye kuch nahi hai."); }
+                else
+                {
+                    RefreshCurrentView();
+                    ShowToast("↪ " + label + " redo ho gaya — Ctrl+Z se wapis.");
+                }
+            }
+            catch (Exception ex) { Ui.Err(ex); }
+            RefreshUndoButtons();
+        }
+
         private void OnGlobalKey(object sender, KeyEventArgs e)
         {
             bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
             var purchase = _host.Content as PurchasesView;
             if (purchase != null && purchase.HandleShortcut(e.Key, ctrl)) { e.Handled = true; return; }
-            if (e.Key == Key.F1) { ShowShortcuts(); e.Handled = true; }
+            if (ctrl && e.Key == Key.M) { ToggleVoice(); e.Handled = true; }
+            else if (e.Key == Key.F1) { ShowShortcuts(); e.Handled = true; }
             else if (e.Key == Key.F2) { ShowView("Billing"); _billing.NewBill(true); e.Handled = true; }
-            else if (e.Key == Key.F3 || (ctrl && e.Key == Key.F))
+            // F3 (FAISAL): select dawai ki direct edit — sale
+            // (Billing) aur Medicines par yahan se, Purchases par
+            // usi screen ka HandleShortcut sambhalta hai.
+            // Search ab Ctrl+F hai.
+            else if (e.Key == Key.F3)
+            {
+                if (_current == "Billing") _billing.EditSelectedMedicine();
+                else if (_current == "Medicines")
+                {
+                    var mv = _views["Medicines"] as MedicinesStockView;
+                    if (mv != null) mv.EditSelected();
+                }
+                else { ShowView("Billing"); _billing.FocusSearch(); }
+                e.Handled = true;
+            }
+            else if (ctrl && e.Key == Key.F)
             { ShowView("Billing"); _billing.FocusSearch(); e.Handled = true; }
             // Bill action keys sirf Billing screen par kaam karen —
             // Purchases/Reports par F12 dab jaye to peeche para bill
             // print/save na ho jaye; pehle Billing khule, phir key.
             else if (e.Key == Key.F4)
             { if (_current == "Billing") _billing.SaveDraft(); else ShowView("Billing"); e.Handled = true; }
-            // F9 = rate history (FAISAL 2026-12-11); F6 bhi wahi kaam karta hai.
+            // F9 = wholesale rate history, sab wholesalers (FAISAL
+            // 2026-12-15); F6 bhi wahi kaam karta hai.
             else if (e.Key == Key.F9 || e.Key == Key.F6)
             { if (_current == "Billing") _billing.RateHistory(); else ShowView("Billing"); e.Handled = true; }
             else if (e.Key == Key.F7)
@@ -450,17 +926,18 @@ namespace Pharmacy.App
                 ShowView(keys[j]);
                 e.Handled = true;
             }
-            // F8 contextual hai (FAISAL 2026-12-14): Billing aur
-            // Medicines par select dawai ki purchase rate history
-            // (latest oopar); baqi screens par purana kaam —
-            // Admin ke liye Report Download.
+            // F8 contextual hai: Billing, Purchases aur Medicines
+            // par select dawai ki purchase history — hamen kitne
+            // ki aayi, TP/discount/net rate (FAISAL 2026-12-15);
+            // baqi screens (Reports) par purana kaam — Admin ke
+            // liye Report Download.
             else if (e.Key == Key.F8)
             {
-                if (_current == "Billing") { _billing.PurchaseRateHistory(); e.Handled = true; }
+                if (_current == "Billing") { _billing.AllRateHistory(); e.Handled = true; }
                 else if (_current == "Medicines")
                 {
                     var mv = _views["Medicines"] as MedicinesStockView;
-                    if (mv != null) mv.PurchaseRateHistory();
+                    if (mv != null) mv.AllRateHistory();
                     e.Handled = true;
                 }
                 else if (App.IsAdmin)
@@ -470,11 +947,25 @@ namespace Pharmacy.App
                     if (rv != null) rv.OpenDownloadDialog();
                     e.Handled = true;
                 }
+                else
+                {
+                    // Non-admin par Drafts/Previous waghaira mein F8
+                    // khamoshi se mar jata tha — wajah batayen.
+                    Ui.Err("F8 yahan kaam nahi karta. Purchase History ke liye Billing ya Medicines & Stock par dawai select karke F8 dabayen. Report Download sirf Admin ke liye hai.");
+                    e.Handled = true;
+                }
             }
+            // F10 (FAISAL): khaali shortcut par Today Sale —
+            // aaj ke billon ki detail window, har bill par
+            // Open / Modify / Print, har screen se khule.
+            else if (e.Key == Key.F10)
+            { ShowTodaySale(); e.Handled = true; }
             else if (e.Key == Key.F12)
             { if (_current == "Billing") _billing.PrintBill(); else ShowView("Billing"); e.Handled = true; }
             else if (ctrl && e.Key == Key.S)
             { if (_current == "Billing") _billing.SaveBillOnly(); else ShowView("Billing"); e.Handled = true; }
+            else if (e.Key == Key.Escape && Ui.CloseOpenDropDown(e))
+            { e.Handled = true; } // pehle dropdown/menu band, screen wahi
             else if (e.Key == Key.Escape && _current != "Billing")
             { ShowView("Billing"); e.Handled = true; }
         }

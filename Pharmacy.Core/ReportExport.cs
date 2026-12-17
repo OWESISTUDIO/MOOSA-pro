@@ -16,9 +16,20 @@ namespace Pharmacy.Core
         private static string Rs(decimal v) { return "Rs " + N(v); }
 
         // ---------------- CSV ----------------
-        private static string CsvCell(string s)
+        private static string CsvCell(string s, bool isNumber)
         {
             s = s ?? "";
+            // Formula injection: naam "=2+5" / "@SUM(...)" / "+cmd"
+            // se shuru ho to Excel use formula samajh kar chalata
+            // hai. Aage apostrophe lagane se text hi rehta hai.
+            // Asal number (negative balance waghera) par nahi —
+            // wo number hi rehna chahiye.
+            if (!isNumber)
+            {
+                string t = s.TrimStart();
+                if (t.Length > 0 && "=+-@|%\t\r".IndexOf(t[0]) >= 0)
+                    s = "'" + s;
+            }
             if (s.IndexOfAny(new[] { ',', '"', '\n', '\r' }) < 0) return s;
             return "\"" + s.Replace("\"", "\"\"") + "\"";
         }
@@ -28,8 +39,9 @@ namespace Pharmacy.Core
             {
                 if (i > 0) sb.Append(',');
                 var c = cells[i];
+                bool isNumber = c is decimal || c is int || c is long;
                 sb.Append(CsvCell(c is decimal ? Plain((decimal)c)
-                    : Convert.ToString(c, CultureInfo.InvariantCulture)));
+                    : Convert.ToString(c, CultureInfo.InvariantCulture), isNumber));
             }
             sb.Append("\r\n");
         }
@@ -52,7 +64,11 @@ namespace Pharmacy.Core
             CsvRow(sb, "GST (sale)", r.Gst);
             CsvRow(sb, "GST (purchase)", r.PurchaseGst);
             if (r.IncludeProfit) CsvRow(sb, "Profit (Munafa)", r.Profit);
-            CsvRow(sb, "Walk-in Sales", r.WalkInSales, "Bills", r.WalkInBills);
+            CsvRow(sb, "Cash In", r.CashIn);
+            CsvRow(sb, "Cash Out", r.CashOut);
+            CsvRow(sb, "Expense", r.Expense);
+            if (r.IncludeProfit) CsvRow(sb, "Net Profit", r.NetProfit);
+            CsvRow(sb, "Retail Sales", r.WalkInSales, "Bills", r.WalkInBills);
             CsvRow(sb, "Wholesale Sales", r.WholesaleSales, "Bills", r.WholesaleBills);
             CsvRow(sb, "Returns", r.ReturnsAmount, "Count", r.ReturnsCount);
             CsvRow(sb, "Party Udhaar (total balance)", r.TotalUdhaar);
@@ -78,7 +94,7 @@ namespace Pharmacy.Core
                 CsvRow(sb, "Bill No", "Time", "Type", "Customer / Party", "Total", "Discount", "Sales Tax", "GST", "Status");
                 foreach (var b in r.BillList)
                     CsvRow(sb, b.BillNo, b.Date.ToString("hh:mm tt", CultureInfo.InvariantCulture),
-                        b.Type == BillType.Wholesale ? "Wholesale" : "Walk-in", b.Customer,
+                        b.Type == BillType.Wholesale ? "Wholesale" : "Retail", b.Customer,
                         b.Total, b.Discount, b.SalesTax, b.Gst, b.Status);
                 sb.Append("\r\n");
             }
@@ -120,8 +136,26 @@ namespace Pharmacy.Core
         }
         private static string Xml(string s)
         {
-            return (s ?? "").Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
-                            .Replace("\"", "&quot;");
+            // XML 1.0 mein control characters (tab/newline ke
+            // ilawa) jaiz nahi — naam mein aa jayen to Excel file
+            // khulti hi nahi thi. Wo hata kar baqi escape karen.
+            s = s ?? "";
+            var sb = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (c < 0x20 && c != '\t' && c != '\n' && c != '\r') continue;
+                if (c == '\uFFFE' || c == '\uFFFF') continue;
+                if (char.IsHighSurrogate(c))
+                {
+                    if (i + 1 >= s.Length || !char.IsLowSurrogate(s[i + 1])) continue;
+                    sb.Append(c); sb.Append(s[++i]); continue;
+                }
+                if (char.IsLowSurrogate(c)) continue;
+                sb.Append(c);
+            }
+            return sb.ToString().Replace("&", "&amp;").Replace("<", "&lt;")
+                     .Replace(">", "&gt;").Replace("\"", "&quot;");
         }
         private static string ColName(int i)
         {
@@ -149,7 +183,11 @@ namespace Pharmacy.Core
             sum.Add(new XCell("GST (sale)"), new XCell(r.Gst));
             sum.Add(new XCell("GST (purchase)"), new XCell(r.PurchaseGst));
             if (r.IncludeProfit) sum.Add(new XCell("Profit (Munafa)", 3), new XCell(r.Profit, true));
-            sum.Add(new XCell("Walk-in Sales"), new XCell(r.WalkInSales), new XCell("Bills"), new XCell(r.WalkInBills));
+            sum.Add(new XCell("Cash In"), new XCell(r.CashIn));
+            sum.Add(new XCell("Cash Out"), new XCell(r.CashOut));
+            sum.Add(new XCell("Expense"), new XCell(r.Expense));
+            if (r.IncludeProfit) sum.Add(new XCell("Net Profit", 3), new XCell(r.NetProfit, true));
+            sum.Add(new XCell("Retail Sales"), new XCell(r.WalkInSales), new XCell("Bills"), new XCell(r.WalkInBills));
             sum.Add(new XCell("Wholesale Sales"), new XCell(r.WholesaleSales), new XCell("Bills"), new XCell(r.WholesaleBills));
             sum.Add(new XCell("Returns"), new XCell(r.ReturnsAmount), new XCell("Count"), new XCell(r.ReturnsCount));
             sum.Add(new XCell("Party Udhaar (total)", 3), new XCell(r.TotalUdhaar, true));
@@ -182,7 +220,7 @@ namespace Pharmacy.Core
                 foreach (var b in r.BillList)
                     bills.Add(new XCell((int)b.BillNo),
                               new XCell(b.Date.ToString("hh:mm tt", CultureInfo.InvariantCulture)),
-                              new XCell(b.Type == BillType.Wholesale ? "Wholesale" : "Walk-in"),
+                              new XCell(b.Type == BillType.Wholesale ? "Wholesale" : "Retail"),
                               new XCell(b.Customer), new XCell(b.Total), new XCell(b.Discount),
                               new XCell(b.SalesTax), new XCell(b.Gst), new XCell(b.Status));
                 sheets.Add(bills);
@@ -559,11 +597,16 @@ namespace Pharmacy.Core
                 new[] { "Sales Tax", Rs(r.SalesTax) },
                 new[] { "GST (sale)", Rs(r.Gst) },
                 new[] { "GST (purchase)", Rs(r.PurchaseGst) },
-                new[] { "Walk-in sales (" + r.WalkInBills + " bills)", Rs(r.WalkInSales) },
+                new[] { "Retail sales (" + r.WalkInBills + " bills)", Rs(r.WalkInSales) },
                 new[] { "Wholesale sales (" + r.WholesaleBills + " bills)", Rs(r.WholesaleSales) },
                 new[] { "Returns (" + r.ReturnsCount + ")", Rs(r.ReturnsAmount) },
                 new[] { "Party udhaar (total balance)", Rs(r.TotalUdhaar) },
+                new[] { "Cash In", Rs(r.CashIn) },
+                new[] { "Cash Out", Rs(r.CashOut) },
+                new[] { "Expense", Rs(r.Expense) },
             };
+            if (r.IncludeProfit)
+                sumRows.Add(new[] { "Net Profit (Profit + Cash In - Cash Out - Expense)", Rs(r.NetProfit) });
             PdfTable(doc, new[] { new PdfCol("Summary", 3), new PdfCol("Amount", 1, true) }, sumRows, false);
 
             // Day by day
@@ -605,7 +648,7 @@ namespace Pharmacy.Core
                     {
                         "#" + b.BillNo,
                         b.Date.ToString("hh:mm tt", CultureInfo.InvariantCulture),
-                        b.Type == BillType.Wholesale ? "Wholesale" : "Walk-in",
+                        b.Type == BillType.Wholesale ? "Wholesale" : "Retail",
                         b.Customer, N(b.Total), N(b.Discount), N(b.Gst),
                         b.Status == "Returned" ? "RETURNED" : ""
                     });

@@ -1,0 +1,83 @@
+Model (installer wala): /home/hatch/workspace/pharmacy-software/dist/PharmaPro/voice/ggml-base-q5_1.bin (56 MB)
+Whisper arguments (app walay): -l ur -nt -bs 5 -bo 1 -t 4 --prompt <halat ke hisaab se>
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload-654dc00f.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 18.1 second (16kHz mono, app ke mic wala format)
+
+-- Baat 1: file ke 1.6s se, record 15.3 second (2.2s khamoshi samet, jese app record karta hai)
+   Whisper waqt: 9.8 second
+   Panel: Suna: “کالپول چیرپ دارسے بروفین چیرپ بیس آگمنٹن چیرپ تیس اور دسکاؤن بارا پرسنٹ کر دیں سب کے اوپر”
+   Log samjha: AddMedicine "calpol syrup" [dabba=10(bare) disc1=12%]
+   Log samjha: AddMedicine "brufen syrup" [dabba=20(bare) disc1=12%]
+   Log samjha: AddMedicine "augmentin syrup" [dabba=30(bare) disc1=12%]
+   Panel: Calpol Syp 100 ml bill mein shamil ho gayi. Total Rs 1,018.69.
+   Panel: Brufen Syp 120ml bill mein shamil ho gayi. Total Rs 3,412.29.
+   Panel: 'augmentin syrup' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. Augmentin Syp 156mg 90ml  [score 0.97]
+   Panel:    2. Augmentin Syp 312.5mg 90ml  [score 0.97]
+   Bill ab: Retail | 2 row | Total Rs 3,412.29 | CHOICE pending
+
+AAKHIR MEIN BILL: Retail | 2 row | Total Rs 3,412.29 | CHOICE pending
+   Calpol Syp 100 ml | Dabba 0 Loose 10 FreeDabba 0 FreeLoose 0 | Rate 115.76 Disc 12+0% GST 0%
+   Brufen Syp 120ml | Dabba 0 Loose 20 FreeDabba 0 FreeLoose 0 | Rate 136 Disc 12+0% GST 0%
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload.mp3
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 28.2 second (16kHz mono, app ke mic wala format)
+
+-- Baat 1: file ke 1.1s se, record 25.1 second (2.2s khamoshi samet, jese app record karta hai)
+   Whisper waqt: 10.2 second
+   Panel: Suna: “بروفین پانچ دسکاؤنٹ بارہ برسنٹ اور دو برسنٹ فری میں ایک اور کالپول سیرپ تین اور پانچ فری میں دس پرسنٹ دسکاؤنٹ اور اس کوجوہ پرنٹ کرتے پر”
+   Log samjha: AddMedicine "brufen" [dabba=5(bare) freeDabba=1 disc1=12% disc2=2%]
+   Log samjha: AddMedicine "calpol syrup" [dabba=3(bare) freeDabba=5 disc1=10%]
+   Log samjha: Print
+   Panel: 'brufen' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. Brufen duo tab  (Pack x28)  [score 0.92]
+   Panel:    2. Brufen-Plus Tab  (Pack x20)  [score 0.92]
+   Panel:    3. Brufen Cream 30g  [score 0.92]
+   Panel:    4. Brufen Syp 120ml  [score 0.92]
+   Panel:    5. Brufen Tab 200mg  (Pack x100)  [score 0.92]
+   Bill ab: Retail | 0 row | Total Rs 0 | CHOICE pending | baqi queue: AddMedicine "calpol syrup", Print
+
+AAKHIR MEIN BILL: Retail | 0 row | Total Rs 0 | CHOICE pending | baqi queue: AddMedicine "calpol syrup", Print
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 6.1 second (16kHz mono, app ke mic wala format)
+
+-- Baat 1: file ke 0.8s se, record 4.0 second (2.2s khamoshi samet, jese app record karta hai)
+   Whisper waqt: 5.1 second
+   Panel: Suna: “بروفین دی رب دس”
+   Log samjha: AddMedicine "brufen syrup" [dabba=10(bare)]
+   Panel: Brufen Syp 120ml bill mein shamil ho gayi. Total Rs 1,360.
+   Bill ab: Retail | 1 row | Total Rs 1,360
+
+AAKHIR MEIN BILL: Retail | 1 row | Total Rs 1,360
+   Brufen Syp 120ml | Dabba 0 Loose 10 FreeDabba 0 FreeLoose 0 | Rate 136 Disc 0+0% GST 0%
+
+==================================================
+FILE: /home/hatch/workspace/user/files/upload-182982fc.ogg
+Shuru ki halat: Retail bill, khaali, party koi nahi, Admin login, dawaiyan DB mein 23012, party 0 (seed)
+Note: shuru 1s + aakhir 3s khamoshi jodi hai, jese mic par bol kar chup honay se hoti hai.
+Awaaz: 6.2 second (16kHz mono, app ke mic wala format)
+
+-- Baat 1: file ke 0.8s se, record 4.3 second (2.2s khamoshi samet, jese app record karta hai)
+   Whisper waqt: 4.8 second
+   Panel: Suna: “بروفین دس”
+   Log samjha: AddMedicine "brufen" [dabba=10(bare)]
+   Panel: 'brufen' se milti julti dawaiyan hain — konsi wali?
+   Panel:    1. Brufen duo tab  (Pack x28)  [score 0.92]
+   Panel:    2. Brufen-Plus Tab  (Pack x20)  [score 0.92]
+   Panel:    3. Brufen Cream 30g  [score 0.92]
+   Panel:    4. Brufen Syp 120ml  [score 0.92]
+   Panel:    5. Brufen Tab 200mg  (Pack x100)  [score 0.92]
+   Bill ab: Retail | 0 row | Total Rs 0 | CHOICE pending
+
+AAKHIR MEIN BILL: Retail | 0 row | Total Rs 0 | CHOICE pending

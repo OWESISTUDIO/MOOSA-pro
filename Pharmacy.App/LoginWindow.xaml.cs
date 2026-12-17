@@ -11,6 +11,7 @@ namespace Pharmacy.App
     public partial class LoginWindow : Window
     {
         private bool _adminMode = true;
+        private bool _adminPasswordEnabled = true;
         private Button _adminTab, _userTab, _loginBtn;
         private StackPanel _adminPanel, _userPanel;
         private PasswordBox _adminPass, _userPass;
@@ -28,10 +29,15 @@ namespace Pharmacy.App
         public LoginWindow()
         {
             InitializeComponent();
+            _adminPasswordEnabled = App.Db.AdminPasswordEnabled;
             Build();
             LoadUsers();
             SetMode(true);
-            Loaded += delegate { _adminPass.Focus(); };
+            Loaded += delegate
+            {
+                if (_adminPasswordEnabled) _adminPass.Focus();
+                else _loginBtn.Focus();
+            };
         }
 
         private void Build()
@@ -98,12 +104,24 @@ namespace Pharmacy.App
             _adminTab.Click += delegate { SetMode(true); };
             _userTab.Click += delegate { SetMode(false); };
 
-            // Admin panel: password only
+            // Admin panel: password only — Settings se password
+            // khatam ho to khaana hi nahi ata, seedha Login.
             _adminPanel = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
             _adminPass = new PasswordBox { MinHeight = 52, FontSize = 18 };
-            _adminPanel.Children.Add(Ui.Field("Admin Password", _adminPass));
-            var hint = Ui.T("Pehli dafa password: admin123 — Settings se badal len.", 13, false, Ui.Muted, true);
-            _adminPanel.Children.Add(hint);
+            if (_adminPasswordEnabled)
+            {
+                _adminPanel.Children.Add(Ui.Field("Admin Password", _adminPass));
+                var hint = Ui.T("Pehli dafa password: admin123 — Settings se badal ya khatam kar len.", 13, false, Ui.Muted, true);
+                _adminPanel.Children.Add(hint);
+            }
+            else
+            {
+                var noPass = Ui.T("Admin password khatam hai — seedha Login dabayen.",
+                    14.5, true, Ui.Teal800, true);
+                noPass.HorizontalAlignment = HorizontalAlignment.Center;
+                noPass.TextAlignment = TextAlignment.Center;
+                _adminPanel.Children.Add(noPass);
+            }
             panel.Children.Add(_adminPanel);
 
             // User panel: pick name + password if set
@@ -134,6 +152,14 @@ namespace Pharmacy.App
             _loginBtn.Click += delegate { TryLogin(); };
             panel.Children.Add(_loginBtn);
 
+            // Koi masla ho to user seedha rabta kar sake — number
+            // login par hi saaf nazar ata hai.
+            var contact = Ui.T("Contact Us: " + App.SupportPhone,
+                14.5, true, Ui.Teal800, true);
+            contact.HorizontalAlignment = HorizontalAlignment.Center;
+            contact.TextAlignment = TextAlignment.Center;
+            contact.Margin = new Thickness(0, 14, 0, 0);
+            panel.Children.Add(contact);
 
             var card = Ui.Card(panel, 6);
             card.Width = 440;
@@ -143,7 +169,8 @@ namespace Pharmacy.App
 
             PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Enter && !_userCombo.IsDropDownOpen)
+                if (e.Key == Key.Enter && !_userCombo.IsDropDownOpen &&
+                    !Ui.EnterOnFocusedButton(e))
                 { TryLogin(); e.Handled = true; }
             };
         }
@@ -202,7 +229,8 @@ namespace Pharmacy.App
             _adminTab.SetResourceReference(StyleProperty, admin ? "PrimaryBtn" : "GhostBtn");
             _userTab.SetResourceReference(StyleProperty, admin ? "GhostBtn" : "PrimaryBtn");
             _error.Text = "";
-            if (admin) _adminPass.Focus();
+            if (admin && _adminPasswordEnabled) _adminPass.Focus();
+            else if (admin && _loginBtn != null) _loginBtn.Focus();
             else _userCombo.Focus();
         }
 
@@ -212,7 +240,8 @@ namespace Pharmacy.App
             {
                 if (_adminMode)
                 {
-                    if (App.Db.CheckAdminPassword(_adminPass.Password))
+                    if (!_adminPasswordEnabled ||
+                        App.Db.CheckAdminPassword(_adminPass.Password))
                     {
                         App.UserName = "Admin";
                         App.UserRole = Role.Admin;

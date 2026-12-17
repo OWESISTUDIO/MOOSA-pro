@@ -9,10 +9,11 @@
 
 Unicode True
 RequestExecutionLevel admin
+; Whisper model pehle se compressed hai — zlib tez hai, size taqreeban wohi
 SetCompressor /SOLID lzma
 
 !define APPNAME "MOOSApro"
-!define APPVERSION "1.28.0"
+!define APPVERSION "1.47.0"
 !define PUBLISHER "MOOSApro"
 !define EXENAME "PharmaPro.exe"
 !define DISTDIR "../dist/PharmaPro"
@@ -20,11 +21,11 @@ SetCompressor /SOLID lzma
 !define UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PharmaPro"
 
 Name "${APPNAME}"
-OutFile "../../your_files/MOOSApro-Setup-v1.28.exe"
+OutFile "../../your_files/MOOSApro-Setup-v1.47.exe"
 InstallDir "$PROGRAMFILES64\PharmaPro"
 InstallDirRegKey HKLM "${UNINSTKEY}" "InstallLocation"
 BrandingText "MOOSApro — Pharmacy Software"
-VIProductVersion "1.28.0.0"
+VIProductVersion "1.47.0.0"
 VIAddVersionKey "ProductName" "MOOSApro"
 VIAddVersionKey "CompanyName" "MOOSApro"
 VIAddVersionKey "FileDescription" "MOOSApro Setup — Pharmacy Software"
@@ -110,6 +111,26 @@ Section "MOOSApro (required)" SecMain
   SetOutPath "$INSTDIR"
   File /nonfatal "${DISTDIR}/pharmacy-seed.db"
 
+  ; Voice Assistant: Whisper (offline Urdu) exe ke sath bundle hai —
+  ; Windows speech Urdu nahi samajhti thi, is liye ye lazmi hai.
+  SetOutPath "$INSTDIR\voice"
+  File "${DISTDIR}/voice/whisper-cli.exe"
+  File "${DISTDIR}/voice/whisper.dll"
+  File "${DISTDIR}/voice/ggml.dll"
+  File "${DISTDIR}/voice/ggml-base.dll"
+  File "${DISTDIR}/voice/ggml-cpu.dll"
+  File "${DISTDIR}/voice/ggml-base-q5_1.bin"
+  ; MSVCP140 missing fix: whisper/ggml ko Visual C++ runtime
+  ; chahiye jo har PC par nahi hota — chaaron DLLs voice folder
+  ; mein app-local bundle hain, alag redist install nahi chahiye
+  File "${DISTDIR}/voice/msvcp140.dll"
+  File "${DISTDIR}/voice/vcruntime140.dll"
+  File "${DISTDIR}/voice/vcruntime140_1.dll"
+  File "${DISTDIR}/voice/vcomp140.dll"
+  ; v1.41 ka bara model upgrade par saaf — warna app sab se bara
+  ; model chun kar sust ho jati hai, do model nahi rehne chahyen
+  Delete "$INSTDIR\voice\ggml-small-q5_1.bin"
+
   ; Icon file bhi sath (shortcuts ke liye)
   File "/oname=PharmaPro.ico" "${ICONFILE}"
 
@@ -157,6 +178,18 @@ Section "Uninstall"
   Delete "$INSTDIR\ExcelDataReader.dll"
   Delete "$INSTDIR\ExcelDataReader.DataSet.dll"
   Delete "$INSTDIR\pharmacy-seed.db"
+  Delete "$INSTDIR\voice\whisper-cli.exe"
+  Delete "$INSTDIR\voice\whisper.dll"
+  Delete "$INSTDIR\voice\ggml.dll"
+  Delete "$INSTDIR\voice\ggml-base.dll"
+  Delete "$INSTDIR\voice\ggml-cpu.dll"
+  Delete "$INSTDIR\voice\ggml-base-q5_1.bin"
+  Delete "$INSTDIR\voice\ggml-small-q5_1.bin"
+  Delete "$INSTDIR\voice\msvcp140.dll"
+  Delete "$INSTDIR\voice\vcruntime140.dll"
+  Delete "$INSTDIR\voice\vcruntime140_1.dll"
+  Delete "$INSTDIR\voice\vcomp140.dll"
+  RMDir "$INSTDIR\voice"
   Delete "$INSTDIR\PharmaPro.ico"
   Delete "$INSTDIR\x64\SQLite.Interop.dll"
   Delete "$INSTDIR\x86\SQLite.Interop.dll"

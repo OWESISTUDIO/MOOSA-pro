@@ -182,13 +182,17 @@ namespace Pharmacy.App
                                 // apne default lambay paper par page
                                 // center kar de to bill se pehle
                                 // lambi khaali jagah ati hai (FAISAL
-                                // ki parchi: oopar ~55mm khaali).
+                                // ki parchi 2026-12-16: naam/phone/
+                                // address na honay par bhi oopar
+                                // khaali jagah thi — woh header ki
+                                // nahi, driver ki centering thi).
                                 // Is liye driver ke supported sizes
-                                // mein se content ke qareeb tareen
-                                // height chuno aur document ki
-                                // height bhi wahi rakho — content
-                                // oopar se shuru hoga, neeche lambi
-                                // dum bhi nahi (had Core mein hai).
+                                // mein se content se bari sab se
+                                // chhoti height hamesha chuno aur
+                                // document ki height bhi wahi rakho
+                                // — content oopar se shuru hoga,
+                                // bachi khaali jagah notes ke neeche
+                                // jayegi, bill se pehle kabhi nahi.
                                 var heights = new List<double>();
                                 foreach (var ms in mediaSizes)
                                     if (Math.Abs(ms.Width.Value - w) <= 40)
@@ -328,8 +332,11 @@ namespace Pharmacy.App
         private static string Who(BillRecord bill)
         {
             if (!string.IsNullOrEmpty(bill.PartyName)) return bill.PartyName;
-            if (!string.IsNullOrEmpty(bill.CustomerName)) return bill.CustomerName;
-            return "Walk-in Customer";
+            if (!string.IsNullOrEmpty(bill.CustomerName) &&
+                !string.Equals(bill.CustomerName.Trim(), "Walk-in",
+                    StringComparison.OrdinalIgnoreCase))
+                return bill.CustomerName;
+            return "Retail Customer";
         }
 
         // ---------------- Thermal 80mm ----------------
@@ -456,22 +463,25 @@ namespace Pharmacy.App
             // pehla impression khoobsurat ho (FAISAL: proper banao,
             // khoobsurat). Naam optional hai: khaali ho to header
             // seedha double lakeer se shuru hota hai, gap nahi.
-            // Sab se oopar Roman mein expiry ki hidayat (FAISAL:
-            // "ooper likhna hai expiry date khud check karen isi
-            // tarah roman me jese mene likha").
-            doc.Blocks.Add(P("Expiry date khud check karen",
-                11.5 * k, true, TextAlignment.Center, Brushes.Black, 2));
-            bool hasHead = !string.IsNullOrWhiteSpace(pharmacy)
-                || !string.IsNullOrEmpty(App.PharmacyAddress)
-                || !string.IsNullOrEmpty(App.PharmacyPhone);
+            // Expiry-check wali oopar ki line FAISAL ne 2026-12-16
+            // ko hata di — parchi seedha naam/header se shuru hogi.
+            // Software khud pehchanta hai (FAISAL 2026-12-16):
+            // naam/phone/address diya gaya ho to header usi
+            // hisaab se aye, na diya gaya ho (khaali ya sirf
+            // spaces) to parchi par us ki jagah bilkul na le —
+            // na khaali line, na double lakeer, na height mein
+            // us ka hissa. Teeno na hon to parchi seedha Inv #
+            // se shuru hoti hai.
+            string headName = string.IsNullOrWhiteSpace(pharmacy)
+                ? "" : pharmacy.Trim().ToUpperInvariant();
+            string headAddr = (App.PharmacyAddress ?? "").Trim();
+            string headPhone = string.IsNullOrWhiteSpace(App.PharmacyPhone)
+                ? "" : "Phone: " + App.PharmacyPhone.Trim();
+            bool hasHead = headName.Length > 0
+                || headAddr.Length > 0 || headPhone.Length > 0;
             // Lamba naam/address wrap ho, bina space wala lamba
             // lafz kinare se bahar na nikle (kat-ta tha). Yehi
             // strings neeche height ke andaze mein bhi jati hain.
-            string headName = string.IsNullOrWhiteSpace(pharmacy)
-                ? "" : pharmacy.Trim().ToUpperInvariant();
-            string headAddr = App.PharmacyAddress ?? "";
-            string headPhone = string.IsNullOrEmpty(App.PharmacyPhone)
-                ? "" : "Phone: " + App.PharmacyPhone;
             if (headName.Length > 0)
                 doc.Blocks.Add(P(BreakLongWords(headName,
                         Math.Max(6, (int)PrintLayout.CharsPerLine(contentW, 21 * k, true, true) - 1)),
@@ -490,8 +500,10 @@ namespace Pharmacy.App
             meta.Margin = new Thickness(0);
             string whoLine = bill.Type == BillType.Wholesale
                 ? "WHOLESALE: " + Who(bill)
-                : (string.IsNullOrEmpty(bill.CustomerName)
-                    ? "Walk-in Customer" : "Customer: " + bill.CustomerName);
+                : (string.IsNullOrEmpty(bill.CustomerName) ||
+                   string.Equals(bill.CustomerName.Trim(), "Walk-in",
+                       StringComparison.OrdinalIgnoreCase)
+                    ? "Retail Customer" : "Customer: " + bill.CustomerName);
             string invLine = "Inv # " + bill.BillNo;
             string dateLine = "Date: " + bill.Date.ToString("dd/MM/yy");
             string timeLine = bill.Date.ToString("h:mm:ss tt");
@@ -688,10 +700,8 @@ namespace Pharmacy.App
             var note2 = NoteLine("2.", "Inhaler / loose tablets / fridge items will not be returned.", k);
             note2.KeepWithNext = true;
             doc.Blocks.Add(note2);
-            doc.Blocks.Add(NoteLine("3.", "Without sign & stamp bill will not be valid.", k));
-            // Notes ke baad halki si khaali feed: cutter teesre
-            // note ko na kaate, lekin lambi khaali dum bhi na ho
-            // (FAISAL: teesra point neeche khatam ho).
+            // Notes ke baad halki si khaali feed: cutter aakhri
+            // note ko na kaate, lekin lambi khaali dum bhi na ho.
             doc.Blocks.Add(P("", 10, false, TextAlignment.Left, null, 6));
 
             // Page height = asal content ki height (continuous
@@ -706,8 +716,6 @@ namespace Pharmacy.App
             // par doosre page par kat jate thay.
             double est = PrintGeometry.ThermalTopPad(small)
                 + PrintGeometry.ThermalBottomPad;            // padding
-            est += EstLines("Expiry date khud check karen", contentW,
-                11.5 * k, true) * 11.5 * k * 1.25 + 4;       // expiry line
             if (headName.Length > 0)
                 est += EstLines(headName, contentW, 21 * k, true, true) * 21 * k * 1.25 + 3;
             if (headAddr.Length > 0)
@@ -784,13 +792,12 @@ namespace Pharmacy.App
             foreach (string note in new[]
             {
                 "1.  Items will be returned with cash memo within 7 days.",
-                "2.  Inhaler / loose tablets / fridge items will not be returned.",
-                "3.  Without sign & stamp bill will not be valid."
+                "2.  Inhaler / loose tablets / fridge items will not be returned."
             })
                 est += EstLines(note, contentW - 14 * k, 10.5 * k, true)
                     * 10.5 * k * 1.25 + 2;
             est += PrintGeometry.ThermalNoteFeed;            // feed
-            // Halka mehfooz buffer taake teesra note page ke
+            // Halka mehfooz buffer taake aakhri note page ke
             // andar mukammal aye, lekin lambi khaali dum nahi
             // (andaza pehle hi wrap lines gin kar mehfooz hai).
             doc.PageHeight = Math.Ceiling(est * 1.04 + 16);
@@ -1052,9 +1059,11 @@ namespace Pharmacy.App
                     ? "+" : "+  " + BreakLongWords(pharmacy.Trim(), 22),
                 26, true, TextAlignment.Left, Ui.White, 2));
             string addr = "";
-            if (!string.IsNullOrEmpty(App.PharmacyAddress)) addr += App.PharmacyAddress;
-            if (!string.IsNullOrEmpty(App.PharmacyPhone))
-                addr += (addr.Length > 0 ? "   ·   " : "") + "Phone: " + App.PharmacyPhone;
+            if (!string.IsNullOrWhiteSpace(App.PharmacyAddress))
+                addr += App.PharmacyAddress.Trim();
+            if (!string.IsNullOrWhiteSpace(App.PharmacyPhone))
+                addr += (addr.Length > 0 ? "   ·   " : "")
+                    + "Phone: " + App.PharmacyPhone.Trim();
             if (addr.Length > 0)
                 brand.Blocks.Add(P(BreakLongWords(addr, 48), 13, false,
                     TextAlignment.Left, Ui.OnTealMuted, 0));
@@ -1073,11 +1082,8 @@ namespace Pharmacy.App
                 13, false, TextAlignment.Right, Ui.OnTealMuted, 0));
             AddRow(header, brand, inv);
             doc.Blocks.Add(header);
-            // Oopar Roman mein expiry ki hidayat (FAISAL).
-            var expiryLine = P("Expiry date khud check karen", 13, true,
-                TextAlignment.Center, Ui.Teal900, 0);
-            expiryLine.Margin = new Thickness(0, 10, 0, 0);
-            doc.Blocks.Add(expiryLine);
+            // Expiry-check wali line A4 par bhi nahi (FAISAL
+            // 2026-12-16: thermal aur A4 dono se hata do).
 
             var meta = MakeTable(460, 246);
             meta.Margin = new Thickness(0, 16, 0, 6);
@@ -1233,8 +1239,6 @@ namespace Pharmacy.App
             notes.Blocks.Add(P("1.  Items will be returned with cash memo within 7 days.",
                 12.5, false, TextAlignment.Left, Ui.Muted, 2));
             notes.Blocks.Add(P("2.  Inhaler / loose tablets / fridge items will not be returned.",
-                12.5, false, TextAlignment.Left, Ui.Muted, 2));
-            notes.Blocks.Add(P("3.  Without sign & stamp bill will not be valid.",
                 12.5, false, TextAlignment.Left, Ui.Muted, 0));
             var noteTable = MakeTable(706);
             noteTable.Margin = new Thickness(0, 22, 0, 0);
@@ -1266,8 +1270,10 @@ namespace Pharmacy.App
                 BorderThickness = new Thickness(0),
                 Document = BuildPurchaseA4(pur, App.PharmacyName)
             };
+            // Title halki Bg par hai — safed text nazar hi nahi ata
+            // tha; bill preview ki tarah Ink.
             var head = Ui.T("Purchase #" + pur.Id + " — Print Preview",
-                20, true, Ui.White, true);
+                20, true, Ui.Ink, true);
             head.Margin = new Thickness(16, 12, 16, 10);
             var print = Ui.Btn("Print Karen");
             print.MinWidth = 170; print.MinHeight = 48;

@@ -34,6 +34,7 @@ namespace Pharmacy.App.Views
                 string d = Discounts.Text(M.DiscountPct, M.DiscountPct2);
                 if (d.Length > 0) s += (s.Length > 0 ? "  ·  " : "") + "Disc " + d;
                 if (M.GstPct > 0) s += (s.Length > 0 ? "  ·  " : "") + "GST " + Gst.Text(M.GstPct);
+                if (M.LockForSale) s += (s.Length > 0 ? "  ·  " : "") + "LOCK FOR SALE";
                 return s;
             }
         }
@@ -188,7 +189,7 @@ namespace Pharmacy.App.Views
         public BillVm(BillRecord b) { B = b; }
         public string BillNoText { get { return "#" + B.BillNo; } }
         public string DateText { get { return B.Date.ToString("dd MMM yyyy h:mm tt"); } }
-        public string TypeText { get { return B.Type == BillType.Wholesale ? "Wholesale" : "Walk-in"; } }
+        public string TypeText { get { return B.Type == BillType.Wholesale ? "Wholesale" : "Retail"; } }
         public string CustomerText
         {
             get { return !string.IsNullOrEmpty(B.PartyName) ? B.PartyName : (B.CustomerName ?? ""); }
@@ -205,7 +206,7 @@ namespace Pharmacy.App.Views
         public DraftRecord D;
         public DraftVm(DraftRecord d) { D = d; }
         public string DateText { get { return D.Updated.ToString("dd MMM yyyy h:mm tt"); } }
-        public string TypeText { get { return D.Type == BillType.Wholesale ? "Wholesale" : "Walk-in"; } }
+        public string TypeText { get { return D.Type == BillType.Wholesale ? "Wholesale" : "Retail"; } }
         public string CustomerText { get { return D.CustomerName ?? ""; } }
         public string ItemsText { get { return D.Lines.Count + (D.Lines.Count == 1 ? " item" : " items"); } }
         public string TotalText { get { return Ui.Rs(D.Total); } }
@@ -221,6 +222,52 @@ namespace Pharmacy.App.Views
         public string TotalText { get { return Ui.Rs(P.Total); } }
         public string PaidText { get { return Ui.Rs(P.Paid); } }
         public string BaqiText { get { return Ui.Rs(P.Baqi); } }
+        public string DocText
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(P.DocNo) && !P.DocDate.HasValue) return "—";
+                string s = string.IsNullOrWhiteSpace(P.DocNo) ? "" : P.DocNo;
+                if (P.DocDate.HasValue)
+                    s += (s.Length > 0 ? " · " : "") + P.DocDate.Value.ToString("dd MMM yyyy");
+                return s;
+            }
+        }
+    }
+
+    public class PurchaseHoldVm : Vm
+    {
+        public PurchaseHoldRecord H;
+        public PurchaseHoldVm(PurchaseHoldRecord h) { H = h; }
+        public string NoText { get { return "Hold #" + H.Id; } }
+        public string DateText { get { return H.Updated.ToString("dd MMM yyyy h:mm tt"); } }
+        public string SupplierText { get { return string.IsNullOrWhiteSpace(H.SupplierName) ? "—" : H.SupplierName; } }
+        public string DocText
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(H.DocNo) && !H.DocDate.HasValue) return "—";
+                string s = string.IsNullOrWhiteSpace(H.DocNo) ? "" : H.DocNo;
+                if (H.DocDate.HasValue)
+                    s += (s.Length > 0 ? " · " : "") + H.DocDate.Value.ToString("dd MMM yyyy");
+                return s;
+            }
+        }
+        public string TotalText { get { return Ui.Rs(H.Total); } }
+        public string PaidText { get { return Ui.Rs(H.Paid); } }
+    }
+
+    public class CashEntryVm : Vm
+    {
+        public CashEntry E;
+        public CashEntryVm(CashEntry e) { E = e; }
+        public string DateText { get { return E.Date.ToString("dd MMM yyyy"); } }
+        public string KindText { get { return E.KindText; } }
+        public string NoteText { get { return string.IsNullOrWhiteSpace(E.Note) ? "—" : E.Note; } }
+        public string AmountText
+        {
+            get { return (E.Kind == "CashIn" ? "+ " : "− ") + Ui.Rs(E.Amount); }
+        }
     }
 
     public class MovementVm : Vm
@@ -299,7 +346,7 @@ namespace Pharmacy.App.Views
         public ReportBillVm(ReportBillRow b) { B = b; }
         public string BillNoText { get { return "#" + B.BillNo; } }
         public string TimeText { get { return B.Date.ToString("h:mm tt"); } }
-        public string TypeText { get { return B.Type == BillType.Wholesale ? "Wholesale" : "Walk-in"; } }
+        public string TypeText { get { return B.Type == BillType.Wholesale ? "Wholesale" : "Retail"; } }
         public string Customer { get { return B.Customer ?? ""; } }
         public string TotalText { get { return Ui.Rs(B.Total); } }
         public string DiscountText { get { return B.Discount == 0m ? "—" : Ui.Rs(B.Discount); } }
@@ -364,7 +411,7 @@ namespace Pharmacy.App.Views
                 Padding = new Thickness(9, 3, 9, 4),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 4, 0),
-                Child = Ui.T("F3", 13.5, true, Ui.Teal600)
+                Child = Ui.T("Ctrl+F", 13.5, true, Ui.Teal600)
             };
 
             var grid = new Grid();
@@ -443,6 +490,18 @@ namespace Pharmacy.App.Views
         {
             _box.Focus();
             _box.SelectAll();
+        }
+
+        // Search list mein highlight ki hui dawai (F3 edit /
+        // F8 purchase history ke liye) — list band ho to null.
+        public Medicine HighlightedMedicine
+        {
+            get
+            {
+                if (!_popup.IsOpen || _list.SelectedIndex < 0 ||
+                    _list.SelectedIndex >= _results.Count) return null;
+                return _results[_list.SelectedIndex];
+            }
         }
 
         public void Clear()

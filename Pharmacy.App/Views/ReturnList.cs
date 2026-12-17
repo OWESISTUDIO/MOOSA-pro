@@ -23,6 +23,14 @@ namespace Pharmacy.App.Views
                 top.Margin=new Thickness(0,0,0,10);
                 DockPanel.SetDock(top,Dock.Top);
                 root.Children.Add(top);
+                Window w=null;
+                var close=Ui.Btn("Band Karen (Esc)","GhostBtn");
+                close.MinHeight=44;
+                close.HorizontalAlignment=HorizontalAlignment.Right;
+                close.Margin=new Thickness(0,12,0,0);
+                close.Click+=delegate { if (w!=null) w.Close(); };
+                DockPanel.SetDock(close,Dock.Bottom);
+                root.Children.Add(close);
                 var table=Ui.Grid(Ui.Col("Supplier","Supplier",180),Ui.Col("Medicine","Medicine",0),
                     Ui.Col("Batch","Batch",110),Ui.Col("Expiry","Expiry",112,"dd/MM/yyyy"),
                     Ui.Col("Units","Units",72,null,true),Ui.Col("Cost (Rs)","Cost",120,"N2",true));
@@ -46,9 +54,9 @@ namespace Pharmacy.App.Views
                 search.TextChanged+=delegate { refresh(); };
                 filter();
                 Ui.SearchToGrid(search,table);
-                var w=Ui.MakeDialog("Expiry return list",Ui.Card(root,16),970,550);
+                w=Ui.MakeDialog("Expiry return list",Ui.Card(root,16),970,550);
                 w.Loaded+=delegate { search.Focus(); };
-                w.PreviewKeyDown+=delegate(object s,KeyEventArgs e) { if (e.Key==Key.Escape) w.Close(); };
+                w.PreviewKeyDown+=delegate(object s,KeyEventArgs e) { if (e.Key==Key.Escape) { w.Close(); e.Handled=true; } };
                 w.ShowDialog();
             }
             catch(Exception ex) { Ui.Err(ex); }

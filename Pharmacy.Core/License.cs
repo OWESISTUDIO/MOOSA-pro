@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
@@ -184,6 +185,9 @@ namespace Pharmacy.Core
         public DateTime? Expiry;      // null = lifetime
         public int DaysLeft;          // trial or license days remaining (0 if expired/lifetime)
         public bool IsLifetime;
+        // Which stored copy won (file/DB/common mirror) so the app can
+        // rewrite every mirror with the valid code after an update.
+        public string ActivationCodeUsed;
         public bool Usable { get { return Status == LicenseStatus.Trial || Status == LicenseStatus.Licensed; } }
         public bool WarnExpiring { get { return Usable && !IsLifetime && DaysLeft <= 7; } }
     }
@@ -281,25 +285,80 @@ namespace Pharmacy.Core
             };
         }
 
+        // Verify one code against every binding this PC may legitimately
+        // have had. Older builds bound the code to the FIRST network
+        // adapter's MAC; Windows can enumerate adapters in a different
+        // order after a reboot/update/network change, so that binding
+        // changed and a valid Forever code suddenly looked like another
+        // PC's code. The app now supplies the stable binding plus every
+        // legacy adapter variant, and any one match is this PC.
+        public static LicenseInfo VerifyCode(string code,
+            IEnumerable<byte[]> pcBindings, DateTime today, byte[] publicKey = null)
+        {
+            LicenseInfo expired = null;
+            if (pcBindings != null)
+                foreach (var binding in pcBindings)
+                {
+                    if (binding == null || binding.Length != 10) continue;
+                    var info = VerifyCode(code, binding, today, publicKey);
+                    if (info == null) continue;
+                    info.ActivationCodeUsed = code.Trim();
+                    if (info.Status == LicenseStatus.Licensed) return info;
+                    if (expired == null) expired = info;
+                }
+            return expired;
+        }
+
         // ----- Whole-state evaluation (trial + code + clock) -----
         public static LicenseInfo Evaluate(DateTime today, DateTime trialStart, DateTime lastSeen,
             string activationCode, byte[] pcBinding, byte[] publicKey = null)
         {
+            return Evaluate(today, trialStart, lastSeen,
+                new[] { activationCode }, new[] { pcBinding }, publicKey);
+        }
+
+        // Every stored copy of the code (license.dat, DB setting,
+        // machine-wide mirror, legacy folders) is tried: one blank or
+        // corrupt copy must never hide a valid code in another copy,
+        // which is what made updates ask for activation again.
+        public static LicenseInfo Evaluate(DateTime today, DateTime trialStart, DateTime lastSeen,
+            IEnumerable<string> activationCodes, IEnumerable<byte[]> pcBindings,
+            byte[] publicKey = null)
+        {
+            LicenseInfo expired = null;
+            bool sawCode = false;
+            if (activationCodes != null)
+                foreach (var code in activationCodes)
+                {
+                    if (string.IsNullOrWhiteSpace(code)) continue;
+                    sawCode = true;
+                    var info = VerifyCode(code, pcBindings, today, publicKey);
+                    if (info == null) continue;
+                    // A lifetime code has no date to protect: a wrong PC
+                    // clock must never lock a Forever customer out.
+                    if (info.IsLifetime) return info;
+                    if (info.Status == LicenseStatus.Licensed)
+                    {
+                        if (today.Date < lastSeen.Date.AddDays(-1))
+                            return new LicenseInfo { Status = LicenseStatus.ClockTampered };
+                        return info;
+                    }
+                    if (expired == null) expired = info;
+                }
+            if (expired != null) return expired; // real code, muddat khatam: no trial fallback
+
             // Clock rollback: date moved backwards more than a day vs last run.
             if (today.Date < lastSeen.Date.AddDays(-1))
                 return new LicenseInfo { Status = LicenseStatus.ClockTampered };
-
-            if (!string.IsNullOrWhiteSpace(activationCode))
-            {
-                var info = VerifyCode(activationCode, pcBinding, today, publicKey);
-                if (info != null) return info; // licensed or license-expired (no trial fallback)
-                return new LicenseInfo { Status = LicenseStatus.InvalidCode };
-            }
 
             int used = (int)(today.Date - trialStart.Date).TotalDays;
             int left = TrialDays - used;
             if (left > 0)
                 return new LicenseInfo { Status = LicenseStatus.Trial, DaysLeft = left, Expiry = trialStart.Date.AddDays(TrialDays) };
+            // Trial bhi khatam aur stored code bhi is PC ka nahi: wajah
+            // saaf batao, lekin trial ke dauran corrupt copy lock na kare.
+            if (sawCode)
+                return new LicenseInfo { Status = LicenseStatus.InvalidCode };
             return new LicenseInfo { Status = LicenseStatus.TrialExpired, DaysLeft = 0, Expiry = trialStart.Date.AddDays(TrialDays) };
         }
 

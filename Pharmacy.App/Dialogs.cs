@@ -119,7 +119,8 @@ namespace Pharmacy.App
                 next.Click += delegate { more(); };
                 win.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
                 {
-                    if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+                    if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control &&
+                        !Ui.EnterOnFocusedButton(e))
                     { e.Handled = true; more(); }
                 };
             }
@@ -200,43 +201,44 @@ namespace Pharmacy.App
             return saved;
         }
 
-        public class RateRowVm : Vm
-        {
-            public RateHistoryRow Row;
-            public string DateText { get { return Row.Date.ToString("dd MMM yyyy"); } }
-            public string BillText { get { return "#" + Row.BillNo; } }
-            public string QtyText { get { return Row.QtyText; } }
-            public string RateText { get { return Ui.Rs(Row.Rate); } }
-            public string DiscText { get { string s = Discounts.Text(Row.DiscountPct, Row.DiscountPct2); return s.Length > 0 ? s : "—"; } }
-        }
-
-        // F9 (F6 bhi): previous rates for this party + medicine. Returns chosen row or null.
-        public static RateHistoryRow RateHistory(long partyId, string partyName, long medicineId, string medicineName)
+        // F9 (F6 bhi, FAISAL 2026-12-15): select dawai
+        // WHOLESALERS ko kis ko kitne rate par lagayi — sab
+        // wholesalers, sirf selected party nahi; walk-in
+        // shamil nahi. Ek row = ek bill record, latest oopar.
+        // Enter/double-click se chuna rate bill par lag jata
+        // hai (purana behaviour barqarar). Returns chosen row
+        // or null.
+        public static RateHistoryRow RateHistory(long medicineId, string medicineName)
         {
             List<RateHistoryRow> rows;
-            try { rows = App.Db.RateHistory(partyId, medicineId, 50); }
+            try { rows = App.Db.WholesaleRateHistory(medicineId, 300); }
             catch (Exception ex) { Ui.Err(ex); return null; }
             if (rows.Count == 0)
             {
-                Ui.Info("Is party ko ye dawai pehle kabhi nahi di — rate history khaali hai.");
+                Ui.Info("Is dawai ki wholesalers ko abhi koi sale nahi hui — rate history khaali hai.");
                 return null;
             }
-            var vms = new List<RateRowVm>();
-            foreach (var r in rows) vms.Add(new RateRowVm { Row = r });
+            var vms = new List<WholesaleRateRowVm>();
+            foreach (var r in rows) vms.Add(new WholesaleRateRowVm { Row = r });
 
+            // Widths F8 jaisi — Date/Amount 125% zoom par bhi
+            // kata na ho.
             var grid = Ui.Grid(
-                Ui.Col("Date", "DateText", 124),
-                Ui.Col("Bill", "BillText", 76),
-                Ui.Col("Qty (P/L)", "QtyText", 168, null, true),
-                Ui.Col("Rate", "RateText", 124, null, true),
-                Ui.Col("Disc", "DiscText", 76, null, true));
+                Ui.Col("Date", "DateText", 126),
+                Ui.Col("Wholesaler", "WhoText", 0),
+                Ui.Col("Bill", "BillText", 62, null, true),
+                Ui.Col("Qty", "QtyText", 126, null, true),
+                Ui.Col("Rate", "RateText", 110, null, true),
+                Ui.Col("Discount", "DiscText", 118, null, true),
+                Ui.Col("Net Rate", "NetText", 110, null, true),
+                Ui.Col("Amount", "AmountText", 128, null, true));
             grid.ItemsSource = vms;
             grid.SelectedIndex = 0;
 
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
-                Ui.T("Rate History — " + medicineName, 20, true, Ui.Ink, true),
-                Ui.T(partyName + " ko pehle ye rates diye thay. Enter ya double-click se rate bill par lag jayega.",
+                Ui.T("Wholesale Rate History — " + medicineName, 20, true, Ui.Ink, true),
+                Ui.T("Sab wholesalers ko diye hue rates, latest sab se oopar. Enter ya double-click se chuna rate bill par lag jayega.",
                     14, false, Ui.Muted, true));
             head.Margin = new Thickness(0, 0, 0, 14);
             DockPanel.SetDock(head, Dock.Top);
@@ -254,12 +256,16 @@ namespace Pharmacy.App
             panel.Children.Add(btnRow);
             panel.Children.Add(Ui.Card(grid, 6));
 
-            var win = Ui.MakeDialog("Rate History (F9)", panel, 660, 520);
+            // Height rows ke hisaab se — khaali dabba nahi,
+            // zyada rows par andar scroll.
+            int f9Height = Math.Max(360, Math.Min(580, 280 + rows.Count * 48));
+            var win = Ui.MakeDialog("Wholesale Rate History (F9)", panel, 1080, f9Height);
+            win.MaxWidth = SystemParameters.WorkArea.Width - 12;
             win.MaxHeight = SystemParameters.WorkArea.Height - 16;
             RateHistoryRow chosen = null;
             Action pick = delegate
             {
-                var vm = grid.SelectedItem as RateRowVm;
+                var vm = grid.SelectedItem as WholesaleRateRowVm;
                 if (vm == null) return;
                 chosen = vm.Row;
                 win.DialogResult = true;
@@ -267,9 +273,11 @@ namespace Pharmacy.App
             apply.Click += delegate { pick(); };
             close.Click += delegate { win.DialogResult = false; };
             grid.MouseDoubleClick += delegate { pick(); };
-            win.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            win.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
-                if (e.Key == Key.Enter) { pick(); e.Handled = true; }
+                // Tab se "Band Karen" par Enter = band, rate na lage.
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                { pick(); e.Handled = true; }
                 else if (e.Key == Key.Escape) { win.DialogResult = false; e.Handled = true; }
             };
             win.Loaded += delegate { grid.Focus(); };
@@ -308,6 +316,19 @@ namespace Pharmacy.App
                 }
             }
             public string TpPctText { get { return DiscText; } }
+            // Net rate: TP par discount ke baad asal para rate
+            // (280.5 par 55+2% = 123.7/item).
+            public string NetRateText
+            {
+                get
+                {
+                    string per = Row.IsBox
+                        ? Ui.PerItemText(Row.NetTpRate, Row.UnitsPerPack)
+                        : Ui.Num(Row.NetTpPerLoose) + "/item";
+                    return Ui.Num(Row.NetTpRate) + " " + Row.RateUnitText +
+                           "\n" + per;
+                }
+            }
             public string DiscText
             {
                 get
@@ -324,45 +345,110 @@ namespace Pharmacy.App
             public string AmountText { get { return Row.Amount > 0 ? Ui.Rs(Row.Amount) : "—"; } }
         }
 
-        // F8: selected dawai ki purchase rate history — har
-        // purchase, latest sab se oopar. Sirf dekhne ke liye hai,
-        // bill ka rate nahi badalta.
-        public static void PurchaseRateHistory(long medicineId, string medicineName)
+        public class WholesaleRateRowVm : Vm
         {
-            List<PurchaseRateHistoryRow> rows;
-            try { rows = App.Db.PurchaseRateHistory(medicineId, 200); }
-            catch (Exception ex) { Ui.Err(ex); return; }
-            if (rows.Count == 0)
+            public RateHistoryRow Row;
+            public string DateText { get { return Row.Date.ToString("dd MMM yyyy"); } }
+            public string WhoText
             {
-                Ui.Info("Is dawai ki abhi koi purchase nahi hui — purchase rate history khaali hai.");
+                get
+                {
+                    return Row.WhoText +
+                        (Row.Status == "Returned" ? "\nRETURNED" : "");
+                }
+            }
+            public string BillText { get { return "#" + Row.BillNo; } }
+            public string QtyText { get { return Row.QtyText; } }
+            public string RateText
+            {
+                get
+                {
+                    string per = Ui.PerItemText(Row.Rate, Row.UnitsPerPack);
+                    return Ui.Num(Row.Rate) + (per.Length > 0 ? "\n" + per : "");
+                }
+            }
+            public string DiscText
+            {
+                get
+                {
+                    string s = Discounts.Text(Row.DiscountPct, Row.DiscountPct2);
+                    if (Row.BillDiscountPct > 0)
+                        s = (s.Length > 0 ? s + " + " : "") +
+                            Row.BillDiscountPct.ToString("0.##") + "% bill";
+                    if (Row.GstPct > 0)
+                        s = (s.Length > 0 ? s + " · " : "") + "GST " + Gst.Text(Row.GstPct);
+                    return s.Length > 0 ? s : "—";
+                }
+            }
+            public string NetText
+            {
+                get
+                {
+                    string per = Ui.PerItemText(Row.NetRate, Row.UnitsPerPack);
+                    return Ui.Num(Row.NetRate) + (per.Length > 0 ? "\n" + per : "");
+                }
+            }
+            public string AmountText { get { return Ui.Rs(Row.Amount); } }
+        }
+
+        // F8 (FAISAL 2026-12-15): select dawai hamen kitne
+        // ki aayi hui hai — SIRF purchase cost history, Sale
+        // Rates wala toggle khatam (wholesalers ko diye hue
+        // rates F9 par hain). Ek row = ek purchase record,
+        // latest sab se oopar. Billing/Purchase/Medicines
+        // jahan se bhi khule, yahi purchase history khulti
+        // hai. Sirf dekhne ke liye — bill/purchase ka rate
+        // nahi badalta.
+        public static void MedicineRateHistory(long medicineId, string medicineName)
+        {
+            List<PurchaseRateHistoryRow> purRows;
+            try { purRows = App.Db.PurchaseRateHistory(medicineId, 200); }
+            catch (Exception ex) { Ui.Err(ex); return; }
+            if (purRows.Count == 0)
+            {
+                Ui.Info("Is dawai ki abhi koi purchase nahi hui — purchase history khaali hai.");
                 return;
             }
-            var vms = new List<PurchaseRateRowVm>();
-            foreach (var r in rows) vms.Add(new PurchaseRateRowVm { Row = r });
 
-            var grid = Ui.Grid(
-                Ui.Col("Date", "DateText", 124),
+            var purVms = new List<PurchaseRateRowVm>();
+            foreach (var r in purRows) purVms.Add(new PurchaseRateRowVm { Row = r });
+            // Widths 125% zoom par bhi Date/Amount kata na ho
+            // (FAISAL photo mein dono kat rahe thay).
+            // Fixed 786 + Supplier star (min 150) = 936 < dialog ke
+            // andar ~1005 — Amount right se kata na ho (pehle 858+150).
+            var purGrid = Ui.Grid(
+                Ui.Col("Date", "DateText", 118),
                 Ui.Col("Supplier", "SupplierText", 0),
-                Ui.Col("Qty", "QtyText", 140, null, true),
-                Ui.Col("Retail", "RetailText", 132, null, true),
-                Ui.Col("TP Rate", "TpRateText", 152, null, true),
-                Ui.Col("TP % Discount", "TpPctText", 150, null, true),
-                Ui.Col("Amount", "AmountText", 124, null, true));
-            grid.ItemsSource = vms;
-            grid.SelectedIndex = 0;
+                Ui.Col("Qty", "QtyText", 104, null, true),
+                Ui.Col("Retail", "RetailText", 92, null, true),
+                Ui.Col("TP Rate", "TpRateText", 124, null, true),
+                Ui.Col("Discount", "DiscText", 104, null, true),
+                Ui.Col("Net Rate", "NetRateText", 124, null, true),
+                Ui.Col("Amount", "AmountText", 120, null, true));
+            purGrid.ItemsSource = purVms;
+            purGrid.SelectedIndex = 0;
 
-            var latest = rows[0];
+            // Header mein is purchase ka asal TP rate aur
+            // discount ke baad net rate — master wholesale se
+            // bana TP % nahi (FAISAL: 280.5 par 55+2% = 123.7,
+            // 157.5 / TP 50% ghalat lagta tha).
+            string purNote =
+                "Retail " + Ui.Rs(purRows[0].RetailRate) +
+                "  ·  Latest TP Rate " + Ui.Rs(purRows[0].CostRate) + " " +
+                purRows[0].RateUnitText +
+                (Discounts.Text(purRows[0].DiscountPct, purRows[0].DiscountPct2).Length > 0
+                    ? "  ·  Discount " + Discounts.Text(purRows[0].DiscountPct, purRows[0].DiscountPct2)
+                    : "") +
+                "  ·  Net " + Ui.Rs(purRows[0].NetTpPerLoose) + "/item" +
+                " (" + purRows[0].Date.ToString("dd MMM yyyy") + ")" +
+                "  ·  Har purchase neeche hai, latest sab se oopar.";
+
             var panel = new DockPanel { Margin = new Thickness(22) };
-            var head = Ui.Col(
-                Ui.T("TP Rate — " + medicineName, 20, true, Ui.Ink, true),
-                Ui.T(Ui.TpText(latest.RetailRate, latest.TpRate, latest.UnitsPerPack),
-                    16, true, Ui.Ink, true),
-                Ui.T("Latest TP rate: " + Ui.Rs(latest.CostRate) + " " + latest.RateUnitText +
-                     "  ·  " + Ui.Num(latest.TpPerLoose) + "/item" +
-                     "  (" + latest.Date.ToString("dd MMM yyyy") + ")" +
-                     "  ·  Har purchase neeche hai, latest sab se oopar.",
-                    14, false, Ui.Muted, true));
-            head.Margin = new Thickness(0, 0, 0, 14);
+            var head = new StackPanel();
+            head.Children.Add(Ui.T("Purchase History — " + medicineName, 20, true, Ui.Ink, true));
+            var note = Ui.T(purNote, 14, false, Ui.Muted, true);
+            note.Margin = new Thickness(2, 10, 2, 10);
+            head.Children.Add(note);
             DockPanel.SetDock(head, Dock.Top);
             panel.Children.Add(head);
 
@@ -373,18 +459,446 @@ namespace Pharmacy.App
             btnRow.Margin = new Thickness(0, 14, 0, 0);
             DockPanel.SetDock(btnRow, Dock.Bottom);
             panel.Children.Add(btnRow);
-            panel.Children.Add(Ui.Card(grid, 6));
+            panel.Children.Add(Ui.Card(purGrid, 6));
 
-            var win = Ui.MakeDialog("TP Rate History (F8)", panel, 980, 560);
+            // Height rows ke hisaab se — 1 row par poori screen
+            // ka khaali dabba nahi (FAISAL photo), zyada rows
+            // par andar scroll.
+            int dialogHeight = Math.Max(340, Math.Min(580, 260 + purRows.Count * 48));
+            var win = Ui.MakeDialog("Purchase Rate History (F8)", panel, 1080, dialogHeight);
+            win.MaxWidth = SystemParameters.WorkArea.Width - 12;
             win.MaxHeight = SystemParameters.WorkArea.Height - 16;
             close.Click += delegate { win.DialogResult = false; };
-            win.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            win.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape || e.Key == Key.Enter)
+                if (e.Key == Key.Escape ||
+                    (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e)))
                 { win.DialogResult = false; e.Handled = true; }
             };
-            win.Loaded += delegate { grid.Focus(); };
+            win.Loaded += delegate { purGrid.Focus(); };
             win.ShowDialog();
+        }
+
+        // Purana naam — wahi F8 purchase history.
+        public static void PurchaseRateHistory(long medicineId, string medicineName)
+        {
+            MedicineRateHistory(medicineId, medicineName);
+        }
+
+        // F3 / nayi dawai / view / edit — shared dialog: Medicines,
+        // Billing (sale) aur Purchases teeno se select dawai ki
+        // direct edit yahin khulti hai (supplier/party
+        // wali shakal). "Save and Add Next" se lagataar dawaiyan shamil
+        // karna tez hota hai: save, form khaali, focus wapis Naam par,
+        // dialog khula rehta hai. View sirf dekhna hai, kuch badalta nahi.
+        public static bool EditMedicine(Medicine existing, bool viewOnly = false, Action afterSave = null)
+        {
+            Medicine full = existing;
+            if (existing != null)
+            {
+                try { full = App.Db.GetMedicine(existing.Id) ?? existing; }
+                catch (Exception ex) { Ui.Err(ex); return false; }
+            }
+            bool adding = full == null;
+            bool saved = false;
+            bool readOnly = viewOnly || !App.IsAdmin;
+            var fields = new Dictionary<string, TextBox>();
+
+            var panel = new StackPanel();
+            var title = Ui.T(adding ? "New Medicine"
+                    : (readOnly ? "Medicine Details" : "Medicine Edit"),
+                20, true, Ui.Ink, true);
+            panel.Children.Add(title);
+            var status = Ui.T("", 14, true, Ui.Ink, true);
+            status.Margin = new Thickness(0, 4, 0, 0);
+            status.Visibility = Visibility.Collapsed;
+            panel.Children.Add(status);
+            panel.Children.Add(new Border { Height = 10 });
+
+            Func<string, string, string, StackPanel> make = delegate(string key, string label, string value)
+            {
+                var tb = Ui.Input(value, 15.5);
+                tb.MinHeight = 38;
+                if (readOnly) tb.IsReadOnly = true;
+                fields[key] = tb;
+                return Ui.Field(label, tb);
+            };
+            Func<StackPanel[], Grid> rowOf = delegate(StackPanel[] cells)
+            {
+                var g = new Grid();
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    g.ColumnDefinitions.Add(new ColumnDefinition());
+                    if (i < cells.Length - 1) cells[i].Margin = new Thickness(0, 0, 12, 8);
+                    Grid.SetColumn(cells[i], i);
+                    g.Children.Add(cells[i]);
+                }
+                return g;
+            };
+
+            panel.Children.Add(make("name", "Naam *", ""));
+            panel.Children.Add(rowOf(new[]
+            {
+                make("generic", "Formula (generic)", ""),
+                make("company", "Company", "")
+            }));
+            panel.Children.Add(rowOf(new[]
+            {
+                make("pack", "Pack (masalan Strip x10)", ""),
+                make("units", "Units / Pack", "1")
+            }));
+            panel.Children.Add(rowOf(new[]
+            {
+                make("barcode", "Barcode", ""),
+                make("code", "Code (optional)", "")
+            }));
+            // TP auto (FAISAL): "TP Rate (Wholesale)" label ke sath
+            // chhota % khaana, default 15 — retail badalte hi TP
+            // realtime khud banta hai (400 par 15% = 340), % badlen
+            // to usi hisaab se. Dialog khulte hi purana TP nahi
+            // badalta; sirf retail/% chhoone par auto lagta hai.
+            var tpPctBox = Ui.Input(Ui.DecText(Tp.DefaultTpPct), 13.5);
+            tpPctBox.Width = 44;
+            tpPctBox.MinHeight = 24;
+            tpPctBox.Padding = new Thickness(4, 1, 4, 1);
+            tpPctBox.TextAlignment = TextAlignment.Center;
+            tpPctBox.ToolTip = "Retail par itna % discount lag kar TP rate khud bane ga";
+            if (readOnly) tpPctBox.IsReadOnly = true;
+            Func<StackPanel> makeWholesale = delegate
+            {
+                var tb = Ui.Input("", 15.5);
+                tb.MinHeight = 38;
+                if (readOnly) tb.IsReadOnly = true;
+                fields["wholesale"] = tb;
+                var labelRow = new StackPanel { Orientation = Orientation.Horizontal };
+                labelRow.Children.Add(Ui.T("TP Rate (Wholesale)", 13, true, Ui.Ink, true));
+                tpPctBox.Margin = new Thickness(6, 0, 2, 0);
+                labelRow.Children.Add(tpPctBox);
+                labelRow.Children.Add(Ui.T("%", 13, true, Ui.Ink));
+                var cell = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+                cell.Children.Add(labelRow);
+                tb.Margin = new Thickness(0, 3, 0, 0);
+                cell.Children.Add(tb);
+                return cell;
+            };
+            // Cost sirf Admin ko dikhta hai — User ke view mein bilkul nahi.
+            if (App.IsAdmin)
+                panel.Children.Add(rowOf(new[]
+                {
+                    make("retail", "Retail Rate", ""),
+                    makeWholesale(),
+                    make("cost", "Cost Rate", "")
+                }));
+            else
+                panel.Children.Add(rowOf(new[]
+                {
+                    make("retail", "Retail Rate", ""),
+                    makeWholesale()
+                }));
+            bool tpLoading = true;
+            Action applyAutoTp = delegate
+            {
+                if (tpLoading || readOnly) return;
+                decimal retail, pct = Tp.DefaultTpPct;
+                if (!Money.TryParse(fields["retail"].Text.Trim(), out retail) || retail < 0m)
+                {
+                    if (fields["retail"].Text.Trim().Length == 0)
+                        fields["wholesale"].Text = "";
+                    return;
+                }
+                string pctText = tpPctBox.Text.Trim();
+                if (pctText.Length > 0 &&
+                    (!Money.TryParse(pctText, out pct) || pct < 0m || pct > 100m))
+                    return; // ghalat % par TP ko haath nahi lagana
+                fields["wholesale"].Text = Ui.DecText(Tp.FromRetail(retail, pct));
+            };
+            fields["retail"].TextChanged += delegate { applyAutoTp(); };
+            tpPctBox.TextChanged += delegate { applyAutoTp(); };
+            // TP setup live (FAISAL): Retail, TP/loose, TP% — rate
+            // badalte hi TP% khud hisaab ho jata hai.
+            var tpLine = Ui.T("", 15, true, Ui.Ink, true);
+            tpLine.Margin = new Thickness(2, 0, 0, 10);
+            panel.Children.Add(tpLine);
+            Action refreshTp = delegate
+            {
+                decimal retail = Ui.ParseDec(fields["retail"].Text);
+                decimal tp = Ui.ParseDec(fields["wholesale"].Text);
+                if (tp <= 0 && fields.ContainsKey("cost"))
+                    tp = Ui.ParseDec(fields["cost"].Text);
+                int units = Math.Max(1, Ui.ParseInt(fields["units"].Text));
+                tpLine.Text = Ui.TpText(retail, tp, units);
+            };
+            fields["retail"].TextChanged += delegate { refreshTp(); };
+            fields["wholesale"].TextChanged += delegate { refreshTp(); };
+            fields["units"].TextChanged += delegate { refreshTp(); };
+            if (fields.ContainsKey("cost"))
+                fields["cost"].TextChanged += delegate { refreshTp(); };
+            panel.Children.Add(rowOf(new[]
+            {
+                make("tax", "Sales Tax / unit", ""),
+                make("low", "Low Stock Alert", "10"),
+                make("group", "Group / Category", "")
+            }));
+            // Per-medicine default Discount + GST (FAISAL 23:19):
+            // yahan set karo, billing/purchase mein dawai shamil
+            // karte hi line par khud aa jayega (wahan badal sakte
+            // hain). Khaali chhoro to koi default nahi.
+            panel.Children.Add(rowOf(new[]
+            {
+                make("disc", "Discount % (default)", ""),
+                make("disc2", "Discount 2 % (default)", ""),
+                make("gst", "GST % (default)", "")
+            }));
+            var defHint = Ui.T("Discount/GST yahan set karen to billing aur purchase mein is dawai par khud lag jayega. Khaali = nahi lagega.",
+                12.5, false, Ui.Muted, true);
+            defHint.Margin = new Thickness(2, 0, 0, 8);
+            panel.Children.Add(defHint);
+            // Lock for Sale (SeaSoft): tick ho to ye dawai bill
+            // par nahi bikegi jab tak unlock na ho.
+            var lockBox = new CheckBox
+            {
+                Content = "Lock for Sale — ye dawai bill par nahi bikegi",
+                FontSize = 15, FontWeight = FontWeights.Bold,
+                Foreground = Ui.Red, Margin = new Thickness(2, 2, 0, 10),
+                IsEnabled = !readOnly
+            };
+            panel.Children.Add(lockBox);
+
+            // View/Edit mein stock ki mukhtasar tafseel bhi — batches aur
+            // expiry yahin nazar aye, alag screen par jana na pare.
+            if (full != null)
+            {
+                var lines = new List<string>();
+                try
+                {
+                    var batches = App.Db.BatchesOf(full.Id);
+                    int shown = 0;
+                    foreach (var b in batches)
+                    {
+                        if (shown >= 4) break;
+                        lines.Add("Batch " + (string.IsNullOrEmpty(b.BatchNo) ? "—" : b.BatchNo) +
+                            "  ·  Expiry " + (b.Expiry.HasValue ? b.Expiry.Value.ToString("dd MMM yyyy") : "—") +
+                            "  ·  Qty " + b.QtyUnits +
+                            (App.IsAdmin ? "  ·  Cost/unit Rs " + Ui.Num(b.CostRate) : ""));
+                        shown++;
+                    }
+                    if (batches.Count > shown)
+                        lines.Add("+ " + (batches.Count - shown) + " aur batches (Stock button se dekhen)");
+                }
+                catch (Exception) { /* summary na mile to dialog phir bhi khule */ }
+                var summary = new StackPanel();
+                summary.Children.Add(Ui.T("Stock: " + full.StockUnits + " units" +
+                    "  ·  Nearest expiry: " +
+                    (full.NearestExpiry.HasValue ? full.NearestExpiry.Value.ToString("dd MMM yyyy") : "—"),
+                    14.5, true, Ui.Ink, true));
+                if (lines.Count == 0)
+                    summary.Children.Add(Ui.T("Stock record nahi hai.", 13.5, false, Ui.Muted));
+                else
+                    foreach (var line in lines)
+                        summary.Children.Add(Ui.T(line, 13.5, false, Ui.Muted, true));
+                var summaryCard = new Border
+                {
+                    Background = Ui.Mint50,
+                    BorderBrush = Ui.Line,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(12, 8, 12, 8),
+                    Margin = new Thickness(0, 2, 0, 0),
+                    Child = summary
+                };
+                panel.Children.Add(summaryCard);
+            }
+
+            // Discount/GST row ke baad dialog 125% zoom (614
+            // logical height) se lamba hai — andar scroll (bar
+            // chhupa hua) taake Save button kabhi na kate.
+            var dialog = Ui.MakeDialog(
+                (adding ? "New Medicine" : "Medicine") + " — MOOSApro",
+                Ui.Card(new ScrollViewer
+                {
+                    Content = panel,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+                }, 20), 660, adding ? 580 : 690);
+            dialog.ResizeMode = ResizeMode.NoResize;
+            // Height content ke hisaab se — status line aane par neeche
+            // wale buttons na katen (125% screen chhoti hai).
+            dialog.SizeToContent = SizeToContent.Height;
+            dialog.MaxHeight = SystemParameters.WorkArea.Height - 16;
+
+            Action fill = delegate
+            {
+                var m = full;
+                fields["name"].Text = m != null ? m.Name ?? "" : "";
+                fields["generic"].Text = m != null ? m.Generic ?? "" : "";
+                fields["company"].Text = m != null ? m.Company ?? "" : "";
+                fields["pack"].Text = m != null ? m.Pack ?? "" : "";
+                fields["units"].Text = m != null ? Math.Max(1, m.UnitsPerPack).ToString() : "1";
+                fields["barcode"].Text = m != null ? m.Barcode ?? "" : "";
+                fields["code"].Text = m != null ? m.Code ?? "" : "";
+                fields["retail"].Text = m != null ? Ui.DecText(m.RetailRate) : "";
+                fields["wholesale"].Text = m != null ? Ui.DecText(m.WholesaleRate) : "";
+                if (fields.ContainsKey("cost"))
+                    fields["cost"].Text = m != null ? Ui.DecText(m.CostRate) : "";
+                fields["tax"].Text = m != null ? Ui.DecText(m.SalesTaxPerUnit) : "";
+                fields["low"].Text = m != null ? m.LowStockThreshold.ToString() : "10";
+                fields["group"].Text = m != null ? m.ItemGroup ?? "" : "";
+                fields["disc"].Text = m != null && m.DiscountPct > 0 ? Ui.DecText(m.DiscountPct) : "";
+                fields["disc2"].Text = m != null && m.DiscountPct2 > 0 ? Ui.DecText(m.DiscountPct2) : "";
+                fields["gst"].Text = m != null && m.GstPct > 0 ? Ui.DecText(m.GstPct) : "";
+                lockBox.IsChecked = m != null && m.LockForSale;
+            };
+            fill();
+            tpLoading = false;
+            refreshTp();
+
+            Func<bool, bool> save = delegate(bool addNext)
+            {
+                try
+                {
+                    string name = fields["name"].Text.Trim();
+                    if (name.Length == 0)
+                    {
+                        Ui.Err("Dawai ka naam likhen.");
+                        fields["name"].Focus();
+                        return false;
+                    }
+                    var m = full ?? new Medicine();
+                    m.Name = name;
+                    m.Generic = NullIfEmpty(fields["generic"].Text);
+                    m.Company = NullIfEmpty(fields["company"].Text);
+                    m.Pack = NullIfEmpty(fields["pack"].Text);
+                    m.UnitsPerPack = Math.Max(1, Ui.ParseInt(fields["units"].Text));
+                    m.Barcode = NullIfEmpty(fields["barcode"].Text);
+                    m.Code = NullIfEmpty(fields["code"].Text);
+                    string tpPctText = tpPctBox.Text.Trim();
+                    decimal tpPctVal;
+                    if (tpPctText.Length > 0 &&
+                        (!Money.TryParse(tpPctText, out tpPctVal) ||
+                         tpPctVal < 0m || tpPctVal > 100m))
+                    {
+                        Ui.Err("TP % 0 se 100% ke andar likhen.");
+                        tpPctBox.Focus();
+                        tpPctBox.SelectAll();
+                        return false;
+                    }
+                    m.RetailRate = Ui.ParseDec(fields["retail"].Text);
+                    m.WholesaleRate = Ui.ParseDec(fields["wholesale"].Text);
+                    if (fields.ContainsKey("cost"))
+                        m.CostRate = Ui.ParseDec(fields["cost"].Text);
+                    m.SalesTaxPerUnit = Ui.ParseDec(fields["tax"].Text);
+                    m.LowStockThreshold = Ui.ParseInt(fields["low"].Text);
+                    m.ItemGroup = NullIfEmpty(fields["group"].Text);
+                    foreach (var key in new[] { "disc", "disc2", "gst" })
+                    {
+                        string txt = fields[key].Text.Trim();
+                        decimal v;
+                        if (txt.Length > 0 && (!Money.TryParse(txt, out v) || v < 0m || v > 100m))
+                        {
+                            Ui.Err((key == "gst" ? "GST %" : "Discount %") +
+                                " 0 se 100% ke andar likhen, ya khaali chhor den.");
+                            fields[key].Focus();
+                            fields[key].SelectAll();
+                            return false;
+                        }
+                    }
+                    m.DiscountPct = Ui.ParseDec(fields["disc"].Text);
+                    m.DiscountPct2 = Ui.ParseDec(fields["disc2"].Text);
+                    m.GstPct = Ui.ParseDec(fields["gst"].Text);
+                    m.LockForSale = lockBox.IsChecked == true;
+                    App.Db.SaveMedicine(m);
+                    saved = true;
+                    if (afterSave != null) afterSave();
+                    if (addNext)
+                    {
+                        // Agli dawai ke liye form khaali, dialog khula, focus Naam par.
+                        full = null;
+                        adding = true;
+                        title.Text = "New Medicine";
+                        tpLoading = true;
+                        foreach (var tb in fields.Values) tb.Text = "";
+                        tpPctBox.Text = Ui.DecText(Tp.DefaultTpPct);
+                        tpLoading = false;
+                        fields["units"].Text = "1";
+                        fields["low"].Text = "10";
+                        lockBox.IsChecked = false;
+                        status.Text = "Save ho gayi: " + name + " — agli dawai likhen.";
+                        status.Visibility = Visibility.Visible;
+                        fields["name"].Focus();
+                    }
+                    else
+                    {
+                        dialog.DialogResult = true;
+                    }
+                    return true;
+                }
+                catch (Exception ex) { Ui.Err(ex); return false; }
+            };
+
+            var btnRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                Margin = new Thickness(0, 12, 0, 0)
+            };
+            var close = Ui.Btn("Band Karen", "GhostBtn");
+            close.MinHeight = 44;
+            close.Click += delegate { dialog.DialogResult = false; };
+            btnRow.Children.Add(close);
+            if (App.IsAdmin && !readOnly)
+            {
+                var saveBtn = Ui.Btn("Save Karen", "OutlineBtn");
+                saveBtn.MinHeight = 44;
+                saveBtn.Margin = new Thickness(10, 0, 0, 0);
+                saveBtn.Click += delegate { save(false); };
+                btnRow.Children.Add(saveBtn);
+                if (adding)
+                {
+                    var next = Ui.Btn("Save and Add Next");
+                    next.MinHeight = 44;
+                    next.Margin = new Thickness(10, 0, 0, 0);
+                    next.Click += delegate { save(true); };
+                    btnRow.Children.Add(next);
+                }
+            }
+            panel.Children.Add(btnRow);
+            if (App.IsAdmin && !readOnly)
+            {
+                var hint = Ui.T(adding
+                    ? "Enter / ↓ agla field · Ctrl+S = Save and Add Next · Esc band"
+                    : "Enter / ↓ agla field · Ctrl+S = Save · Esc band",
+                    12.5, false, Ui.Muted);
+                hint.HorizontalAlignment = HorizontalAlignment.Right;
+                hint.Margin = new Thickness(0, 8, 0, 0);
+                panel.Children.Add(hint);
+            }
+
+            Ui.AttachArrowNav(panel,
+                App.IsAdmin && !readOnly ? (Action)delegate { save(adding); } : null);
+            dialog.PreviewKeyDown += delegate(object s, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape) { dialog.DialogResult = false; e.Handled = true; }
+                else if (App.IsAdmin && !readOnly && e.Key == Key.S &&
+                         (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+                {
+                    save(adding);
+                    e.Handled = true;
+                }
+            };
+            dialog.Loaded += delegate
+            {
+                if (readOnly) close.Focus();
+                else { fields["name"].Focus(); fields["name"].SelectAll(); }
+            };
+            dialog.ShowDialog();
+            if (afterSave != null) afterSave();
+            return saved;
+        }
+
+        private static string NullIfEmpty(string s)
+        {
+            s = (s ?? "").Trim();
+            return s.Length == 0 ? null : s;
         }
 
         public class BillLineVm2 : Vm
@@ -426,12 +940,15 @@ namespace Pharmacy.App
             grid.ItemsSource = vms;
 
             string who = !string.IsNullOrEmpty(bill.PartyName) ? bill.PartyName
-                : (!string.IsNullOrEmpty(bill.CustomerName) ? bill.CustomerName : "Walk-in");
+                : (!string.IsNullOrEmpty(bill.CustomerName) &&
+                   !string.Equals(bill.CustomerName.Trim(), "Walk-in",
+                       StringComparison.OrdinalIgnoreCase)
+                    ? bill.CustomerName : "Retail");
             var panel = new DockPanel { Margin = new Thickness(22) };
             var head = Ui.Col(
                 Ui.T("Bill #" + bill.BillNo + "  ·  " + who, 20, true, Ui.Ink, true),
                 Ui.T(bill.Date.ToString("dd MMM yyyy h:mm tt") + "  ·  " +
-                     (bill.Type == BillType.Wholesale ? "Wholesale" : "Walk-in") +
+                     (bill.Type == BillType.Wholesale ? "Wholesale" : "Retail") +
                      "  ·  " + (bill.UserName ?? "") +
                      (bill.Status == "Returned" ? "  ·  RETURNED" : ""), 14, false, Ui.Muted, true));
             head.Margin = new Thickness(0, 0, 0, 14);
@@ -467,7 +984,9 @@ namespace Pharmacy.App
             close.Click += delegate { win.DialogResult = false; };
             win.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape || e.Key == Key.Enter) { win.DialogResult = false; e.Handled = true; }
+                if (e.Key == Key.Escape ||
+                    (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e)))
+                { win.DialogResult = false; e.Handled = true; }
             };
             win.Loaded += delegate { close.Focus(); };
             win.ShowDialog();
@@ -558,9 +1077,13 @@ namespace Pharmacy.App
                 Ui.Col("Value", "ValueText", 112, null, true));
             grid.ItemsSource = vms;
             var panel = new DockPanel { Margin = new Thickness(22) };
+            string docLine = pur.Date.ToString("dd MMM yyyy h:mm tt");
+            if (!string.IsNullOrWhiteSpace(pur.DocNo) || pur.DocDate.HasValue)
+                docLine += "  ·  Doc No " + (string.IsNullOrWhiteSpace(pur.DocNo) ? "—" : pur.DocNo) +
+                    (pur.DocDate.HasValue ? "  ·  Doc Date " + pur.DocDate.Value.ToString("dd MMM yyyy") : "");
             var head = Ui.Col(
                 Ui.T("Purchase #" + pur.Id + "  ·  " + (pur.SupplierName ?? ""), 20, true, Ui.Ink, true),
-                Ui.T(pur.Date.ToString("dd MMM yyyy h:mm tt"), 14, false, Ui.Muted, true));
+                Ui.T(docLine, 14, false, Ui.Muted, true));
             head.Margin = new Thickness(0, 0, 0, 14);
             DockPanel.SetDock(head, Dock.Top);
             panel.Children.Add(head);
@@ -594,7 +1117,10 @@ namespace Pharmacy.App
             close.Click += delegate { win.DialogResult = false; };
             win.PreviewKeyDown += delegate(object s2, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape || e.Key == Key.Enter) { win.DialogResult = false; e.Handled = true; }
+                // Tab se "Print Karen" par Enter = print, band nahi.
+                if (e.Key == Key.Escape ||
+                    (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e)))
+                { win.DialogResult = false; e.Handled = true; }
             };
             win.Loaded += delegate { close.Focus(); };
             win.ShowDialog();

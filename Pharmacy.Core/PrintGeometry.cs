@@ -55,23 +55,28 @@ namespace Pharmacy.Core
         }
 
         // Driver ke supported paper sizes mein se content ke
-        // liye sab se chhoti height jo content se bari ho.
-        // Wajah: custom height driver aksar ignore kar deta hai
-        // aur apne default lambay paper (masalan 80x297) par
-        // page ko center karke print karta hai — bill se pehle
-        // lambi khaali jagah aa jati hai (FAISAL ki parchi).
-        // Supported size chunne se content oopar se shuru hota
-        // hai. Height content se 40mm (151 DIP) se zyada bari
-        // ho to 0 wapis — custom size hi behtar hai, warna
-        // neeche lambi khaali dum feed hogi.
+        // liye sab se chhoti height jo content se bari ho —
+        // chahe kitni hi bari ho. Wajah (FAISAL ki asal parchi
+        // 2026-12-16, bina naam/phone/address ke bhi oopar
+        // lambi khaali jagah): custom height driver ignore kar
+        // deta hai aur apne default lambay paper (masalan
+        // 80x210 ya 80x297) par page ko center karke print
+        // karta hai — bill se pehle khaali jagah aa jati hai.
+        // Pehle height content se 40mm se zyada bari ho to
+        // custom size par gir jate thay, aur wohi centering
+        // oopar khaali jagah banati thi. Ab hamesha supported
+        // size chunte hain aur document ki height bhi wahi
+        // rakhte hain, taake content hamesha oopar se shuru
+        // ho; jo khaali jagah bache woh notes ke neeche jati
+        // hai, bill se pehle kabhi nahi. Supported size hi na
+        // mile to 0 — tab custom size aakhri raasta hai.
         public static double ChooseMediaHeight(double contentH,
             System.Collections.Generic.IEnumerable<double> heights)
         {
             double best = 0;
             if (heights != null)
                 foreach (double h in heights)
-                    if (h >= contentH && h <= contentH + 151
-                        && (best == 0 || h < best))
+                    if (h >= contentH && (best == 0 || h < best))
                         best = h;
             return best;
         }

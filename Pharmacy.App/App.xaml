@@ -153,7 +153,7 @@
                 <Setter TargetName="bd" Property="Background" Value="{StaticResource Mint100Brush}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
@@ -195,7 +195,7 @@
                 <Setter Property="Foreground" Value="White"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
               </Trigger>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="bd" Property="Opacity" Value="0.45"/>
@@ -243,7 +243,8 @@
                 <Setter TargetName="bd" Property="Opacity" Value="0.7"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
-                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+                <Setter TargetName="bd" Property="BorderThickness" Value="2"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -276,9 +277,19 @@
               </ContentPresenter>
             </Border>
             <ControlTemplate.Triggers>
+              <!-- Active tab: Tag="active" (MainWindow ShowView).
+                   Background/Foreground code se local set NAHI hote:
+                   local white text hover trigger ko hara deta tha aur
+                   halki hover background par safed text ghayab ho
+                   jata tha (FAISAL). -->
+              <Trigger Property="Tag" Value="active">
+                <Setter TargetName="bd" Property="Background" Value="{StaticResource Teal600Brush}"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
+                <Setter Property="Foreground" Value="White"/>
+              </Trigger>
               <Trigger Property="IsMouseOver" Value="True">
-                <!-- Halki background + gehra text: active tab ka gehra
-                     text gehre hover par ghayab ho jata tha. -->
+                <!-- Halki background + gehra text, active tab par bhi:
+                     hover par text hamesha parha jaye. -->
                 <Setter TargetName="bd" Property="Background" Value="{StaticResource MintHoverBrush}"/>
                 <Setter Property="Foreground" Value="{StaticResource Teal800Brush}"/>
               </Trigger>
@@ -321,7 +332,7 @@
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="bd" Property="Background" Value="{StaticResource DangerBgBrush}"/>
-                <Setter TargetName="bd" Property="BorderBrush" Value="White"/>
+                <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Teal500Brush}"/>
                 <Setter Property="Foreground" Value="#B42318"/>
               </Trigger>
             </ControlTemplate.Triggers>

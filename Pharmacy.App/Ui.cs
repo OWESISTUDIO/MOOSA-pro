@@ -33,13 +33,13 @@ namespace Pharmacy.App
         public static readonly SolidColorBrush Bg = B("#BDD9F2");
         // Nordic Blue surfaces.
         public static readonly SolidColorBrush CardBg = B("#EFF7FF");
-        public static readonly SolidColorBrush DarkInk = B("#102842");
+        public static readonly SolidColorBrush DarkInk = B("#0A1628"); // App.xaml DarkInk
         public static readonly SolidColorBrush Ink = B("#102842");
         public static readonly SolidColorBrush Muted = B("#425D76");
         public static readonly SolidColorBrush Line = B("#B0CAE2");
-        public static readonly SolidColorBrush AmberBg = B("#FFF0CC");
+        public static readonly SolidColorBrush AmberBg = B("#FDF0D3"); // App.xaml AmberBg
         public static readonly SolidColorBrush AmberInk = B("#874900");
-        public static readonly SolidColorBrush AmberLine = B("#B0CAE2");
+        public static readonly SolidColorBrush AmberLine = B("#F0D48A"); // App.xaml AmberLine (pehle Line wala neela tha)
         public static readonly SolidColorBrush Red = B("#B42318");
         public static readonly SolidColorBrush White = B("#FFFFFF");
         // Ek hi palette (App.xaml ke sath mili hui) — code mein alag hex nahi.
@@ -47,7 +47,7 @@ namespace Pharmacy.App
         public static readonly SolidColorBrush Hint = B("#64748B");
         public static readonly SolidColorBrush Faint = B("#476581");
         public static readonly SolidColorBrush DangerBg = B("#FDECEA");
-        public static readonly SolidColorBrush OnTealMuted = B("#BED8F6");
+        public static readonly SolidColorBrush OnTealMuted = B("#A9C6F5"); // App.xaml OnTealMuted
         public static readonly SolidColorBrush LabelInk = B("#294867");
         public static readonly SolidColorBrush RowSelected = B("#C6EBFF");
         public static readonly SolidColorBrush RowSelectedLine = B("#2882D5");
@@ -92,6 +92,56 @@ namespace Pharmacy.App
             var b = new Button { Content = text };
             b.SetResourceReference(FrameworkElement.StyleProperty, style);
             return b;
+        }
+
+        // Enter focused button par ho to wahi button chale — window/grid
+        // ka PreviewKeyDown use hijack na kare. Pehle Confirm mein Tab
+        // se "Nahi" par ja kar Enter dabane se bhi "Haan" ho jata tha
+        // (delete/logout/restore jese khatarnak confirm). Handler is
+        // par return kar de; WPF focused button ko Enter se khud
+        // activate karta hai.
+        public static bool EnterOnFocusedButton(KeyEventArgs e)
+        {
+            if (e == null || e.Key != Key.Enter) return false;
+            if (Keyboard.FocusedElement is Button) return true;
+            var src = e.OriginalSource as DependencyObject;
+            return src != null && FindParent<Button>(src) != null;
+        }
+
+        // Esc par pehle khula dropdown/menu band ho — seedha Billing
+        // par jump na ho. True = kuch band hua, caller Esc handled kare.
+        public static bool CloseOpenDropDown(KeyEventArgs e)
+        {
+            if (e == null || e.Key != Key.Escape) return false;
+            var starts = new DependencyObject[]
+            {
+                e.OriginalSource as DependencyObject,
+                Keyboard.FocusedElement as DependencyObject
+            };
+            foreach (var start in starts)
+            {
+                var p = start;
+                while (p != null)
+                {
+                    var combo = p as ComboBox;
+                    if (combo != null && combo.IsDropDownOpen)
+                    { combo.IsDropDownOpen = false; return true; }
+                    var picker = p as DatePicker;
+                    if (picker != null && picker.IsDropDownOpen)
+                    { picker.IsDropDownOpen = false; return true; }
+                    var menu = p as ContextMenu;
+                    if (menu != null && menu.IsOpen)
+                    { menu.IsOpen = false; return true; }
+                    var next = VisualTreeHelper.GetParent(p);
+                    if (next == null)
+                    {
+                        var fe = p as FrameworkElement;
+                        next = fe != null ? fe.Parent : null;
+                    }
+                    p = next;
+                }
+            }
+            return false;
         }
 
         public static TextBox Input(string text = "", double fontSize = 15.5)
@@ -236,7 +286,7 @@ namespace Pharmacy.App
             return new Border
             {
                 Background = amber ? AmberBg : Mint100,
-                BorderBrush = amber ? AmberLine : B("#8FB6F2"),
+                BorderBrush = amber ? AmberLine : MintBorder,
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(999),
                 Padding = new Thickness(12, 5, 12, 6),
@@ -316,7 +366,122 @@ namespace Pharmacy.App
             var g = new DataGrid { IsReadOnly = true, EnableRowVirtualization = true };
             VirtualizingPanel.SetVirtualizationMode(g, VirtualizationMode.Recycling);
             foreach (var c in cols) g.Columns.Add(c);
+            AttachGridKeyboard(g);
             return g;
+        }
+
+        // List keyboard se poori chalegi (FAISAL mouse-free): Up/Down
+        // row, Right dabate dabate aakhri column ke action buttons
+        // (Open/Modify/Print/Delete) par focus, wahan Left/Right
+        // buttons mein, Up/Down wohi button oopar/neeche wali row
+        // par, Enter/Space = wohi button. Pehle action buttons sirf
+        // mouse/Tab se milte thay, Tab bhi har cell se guzarta tha.
+        private static void AttachGridKeyboard(DataGrid g)
+        {
+            g.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                try
+                {
+                    if (e.Handled || Keyboard.Modifiers != ModifierKeys.None) return;
+                    if (e.Key != Key.Left && e.Key != Key.Right &&
+                        e.Key != Key.Up && e.Key != Key.Down) return;
+                    var btn = e.OriginalSource as Button ??
+                        FindParent<Button>(e.OriginalSource as DependencyObject);
+                    int rowIndex = g.SelectedIndex;
+                    if (btn != null && FindParent<DataGrid>(btn) == g)
+                    {
+                        var row = FindParent<DataGridRow>(btn);
+                        if (row != null) rowIndex = row.GetIndex();
+                        var buttons = RowButtons(g, rowIndex);
+                        int bi = buttons.IndexOf(btn);
+                        if (bi < 0) return;
+                        if (e.Key == Key.Left || e.Key == Key.Right)
+                        {
+                            int nj = bi + (e.Key == Key.Right ? 1 : -1);
+                            if (nj >= 0 && nj < buttons.Count)
+                            { buttons[nj].Focus(); e.Handled = true; }
+                            else if (nj < 0)
+                            {
+                                // Pehle button se Left = wapis row ke
+                                // khaanon mein (actions se pehla column).
+                                FocusGridCell(g, rowIndex,
+                                    Math.Max(0, g.Columns.Count - 2));
+                                e.Handled = true;
+                            }
+                            return;
+                        }
+                        int nr = rowIndex + (e.Key == Key.Down ? 1 : -1);
+                        if (nr < 0 || nr >= g.Items.Count) { e.Handled = true; return; }
+                        g.SelectedIndex = nr;
+                        g.ScrollIntoView(g.Items[nr]);
+                        g.UpdateLayout();
+                        var nextButtons = RowButtons(g, nr);
+                        if (nextButtons.Count > 0)
+                            nextButtons[Math.Min(bi, nextButtons.Count - 1)].Focus();
+                        e.Handled = true;
+                        return;
+                    }
+                    // Cell/row par hain: Right se actions column mein
+                    // ghusne par pehla action button focus ho jaye.
+                    if (e.Key == Key.Right && g.Columns.Count >= 2 &&
+                        rowIndex >= 0 && rowIndex < g.Items.Count)
+                    {
+                        int col = g.CurrentCell.Column != null
+                            ? g.CurrentCell.Column.DisplayIndex : 0;
+                        if (col >= g.Columns.Count - 2)
+                        {
+                            var buttons = RowButtons(g, rowIndex);
+                            if (buttons.Count > 0)
+                            {
+                                g.SelectedIndex = rowIndex;
+                                buttons[0].Focus();
+                                e.Handled = true;
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex) { LogError(ex); }
+            };
+        }
+
+        private static List<Button> RowButtons(DataGrid g, int rowIndex)
+        {
+            var into = new List<Button>();
+            if (rowIndex < 0 || rowIndex >= g.Items.Count) return into;
+            var row = g.ItemContainerGenerator.ContainerFromIndex(rowIndex)
+                as DataGridRow;
+            if (row == null)
+            {
+                g.ScrollIntoView(g.Items[rowIndex]);
+                g.UpdateLayout();
+                row = g.ItemContainerGenerator.ContainerFromIndex(rowIndex)
+                    as DataGridRow;
+            }
+            if (row != null) CollectButtons(row, into);
+            return into;
+        }
+
+        private static void CollectButtons(DependencyObject parent, List<Button> into)
+        {
+            int n = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < n; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var b = child as Button;
+                if (b != null && b.IsVisible && b.IsEnabled) into.Add(b);
+                CollectButtons(child, into);
+            }
+        }
+
+        private static void FocusGridCell(DataGrid g, int rowIndex, int colIndex)
+        {
+            if (rowIndex < 0 || rowIndex >= g.Items.Count ||
+                colIndex < 0 || colIndex >= g.Columns.Count) return;
+            g.SelectedIndex = rowIndex;
+            g.CurrentCell = new DataGridCellInfo(g.Items[rowIndex],
+                g.Columns[colIndex]);
+            g.ScrollIntoView(g.Items[rowIndex], g.Columns[colIndex]);
+            g.Focus();
         }
 
         // Per-row action button (FAISAL: Open/Delete har bill ke right side mein).
@@ -461,14 +626,20 @@ namespace Pharmacy.App
             return path;
         }
 
+        // Voice wala thread bhi log likhta hai — ek waqt mein
+        // ek hi likhe, warna lines aapas mein garbar ho jati
+        // hain ya likhai khamoshi se gum ho jati hai.
+        private static readonly object LogGate = new object();
+
         public static void LogError(Exception ex)
         {
             try
             {
-                File.AppendAllText(ErrorLogPath(),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " +
-                    ex.GetType().FullName + ": " + ex.Message + Environment.NewLine +
-                    ex.StackTrace + Environment.NewLine + "----" + Environment.NewLine);
+                lock (LogGate)
+                    File.AppendAllText(ErrorLogPath(),
+                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " +
+                        ex.GetType().FullName + ": " + ex.Message + Environment.NewLine +
+                        ex.StackTrace + Environment.NewLine + "----" + Environment.NewLine);
             }
             catch { /* log na bane to bhi app na ruke */ }
         }
@@ -479,9 +650,10 @@ namespace Pharmacy.App
         {
             try
             {
-                File.AppendAllText(ErrorLogPath(),
-                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " +
-                    message + Environment.NewLine + "----" + Environment.NewLine);
+                lock (LogGate)
+                    File.AppendAllText(ErrorLogPath(),
+                        DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " +
+                        message + Environment.NewLine + "----" + Environment.NewLine);
             }
             catch { /* log na bane to bhi app na ruke */ }
         }
@@ -544,7 +716,9 @@ namespace Pharmacy.App
                 w.PreviewKeyDown += delegate(object s, KeyEventArgs e)
                 {
                     if (e.Key == Key.Escape) { w.DialogResult = false; e.Handled = true; }
-                    else if (e.Key == Key.Enter) { result = true; w.DialogResult = true; e.Handled = true; }
+                    // Tab se "Nahi" par hon to Enter = Nahi, Haan nahi.
+                    else if (e.Key == Key.Enter && !EnterOnFocusedButton(e))
+                    { result = true; w.DialogResult = true; e.Handled = true; }
                 };
                 w.Loaded += delegate { ok.Focus(); };
                 w.ShowDialog();
@@ -598,16 +772,22 @@ namespace Pharmacy.App
             };
         }
 
-        // Enter / Down = agla field, Up = pichla field (forms). Grids aur
-        // apni keys sambhalne wale controls (search suggestions) skip hote hain.
-        // NOTE: PredictFocus sirf Left/Right/Up/Down leta hai — Next/Previous
-        // dene par ArgumentOutOfRangeException ata tha (Nayi Party wala bug).
-        // Is liye editable fields khud dhoondh kar focus karte hain; button par
-        // kabhi land nahi hota (Enter wahan Draft/Cancel daba deta).
-        // onLastEnter: aakhri field par Enter = Save/confirm (jahan safe ho).
-        // Enter har field se agle field par jata hai, bilkul arrow keys
-        // ki tarah (FAISAL). Multiline text aur search suggestions is se
-        // bahar hain — wahan Enter ka apna kaam hai.
+        // Keyboard travel har form/row mein (FAISAL, mouse-free):
+        //   Enter / Right = agla khaana, Left = pichla khaana
+        //   Down / Up = neeche / oopar wali row ka wohi column
+        //     (2 dawaiyan hon to Rate se Down = doosri dawai ka Rate)
+        // Enter ka purana flow waisa hi hai — aakhri khaane par
+        // Enter = Save/confirm jahan diya gaya ho. Grids aur search
+        // suggestions apni keys khud sambhalte hain, yahan skip.
+        // NOTE: PredictFocus sirf Left/Right/Up/Down leta hai — Next/
+        // Previous dene par ArgumentOutOfRangeException ata tha.
+        // Is liye editable fields khud dhoondh kar focus karte hain;
+        // button par kabhi land nahi hota (Enter wahan Draft/Cancel
+        // daba deta). Text ke beech mein Left/Right pehle caret
+        // chalata hai — khaane ke kinare par (ya poori value select
+        // ho, jese number khaanon mein focus par hota hai) arrow
+        // agle/pichle khaane par le jata hai, taake likha hua text
+        // edit karna bhi mouse ke baghair ho sake.
         public static void AttachArrowNav(FrameworkElement root, Action onLastEnter = null)
         {
             root.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
@@ -615,7 +795,11 @@ namespace Pharmacy.App
                 try
                 {
                     if (e.Handled) return;
-                    if (e.Key != Key.Enter && e.Key != Key.Down && e.Key != Key.Up) return;
+                    if (e.Key != Key.Enter && e.Key != Key.Down && e.Key != Key.Up &&
+                        e.Key != Key.Left && e.Key != Key.Right) return;
+                    // Shift+arrow = text select, Ctrl+arrow = lafz jump —
+                    // ye native rehne den, field travel sirf khaali arrow.
+                    if (e.Key != Key.Enter && Keyboard.Modifiers != ModifierKeys.None) return;
                     var src = e.OriginalSource as DependencyObject;
                     if (src == null) return;
                     if (FindParent<DataGrid>(src) != null) return;
@@ -623,10 +807,9 @@ namespace Pharmacy.App
                     var fe = src as FrameworkElement;
                     if (fe != null && (fe.Tag as string) == "search") return;
                     // Editable ComboBox / DatePicker ke andar wala
-                    // TextBox asal control nahi hai — Down/Enter wahan
-                    // dropdown ki selection hai, agla field nahi.
-                    // Pehle party/supplier combo mein Down dabane se
-                    // focus agle khaane par chala jata tha.
+                    // TextBox asal control nahi hai — dropdown khula
+                    // ho to arrow selection hai, agla field nahi.
+                    var innerBox = src as TextBox;
                     var combo = src as ComboBox ?? FindParent<ComboBox>(src);
                     if (combo != null)
                     {
@@ -639,11 +822,32 @@ namespace Pharmacy.App
                         if (picker != null)
                         {
                             if (picker.IsDropDownOpen) return;
+                            // Date ke hisse (din/mahina/saal) Left/Right
+                            // se badalte hain — wo native rehne den,
+                            // Up/Down/Enter field travel hai.
+                            if (e.Key == Key.Left || e.Key == Key.Right) return;
                             src = picker;
+                            innerBox = null;
                         }
                     }
-                    var tb = src as TextBox;
+                    var tb = src as TextBox ?? innerBox;
                     if (tb != null && tb.AcceptsReturn) return;
+                    // Password mein caret nazar nahi ata — Left/Right
+                    // wahan native, Up/Down/Enter travel hai.
+                    if (src is PasswordBox && (e.Key == Key.Left || e.Key == Key.Right)) return;
+                    if (tb != null && (e.Key == Key.Left || e.Key == Key.Right))
+                    {
+                        string text = tb.Text ?? "";
+                        bool allSelected = text.Length > 0 &&
+                            tb.SelectionLength >= text.Length;
+                        if (!allSelected)
+                        {
+                            if (e.Key == Key.Right && tb.CaretIndex < text.Length) return;
+                            if (e.Key == Key.Left && tb.SelectionStart > 0) return;
+                            if (e.Key == Key.Left && tb.CaretIndex > 0 &&
+                                tb.SelectionLength == 0) return;
+                        }
+                    }
 
                     var found = new List<Control>();
                     CollectEditables(root, found);
@@ -660,19 +864,31 @@ namespace Pharmacy.App
                     foreach (var kv in order) fields.Add(kv.Value);
                     int i = fields.IndexOf(src as Control);
                     if (i < 0) return;
-                    int j = (e.Key == Key.Up) ? i - 1 : i + 1;
-                    if (j < 0) return;
-                    if (j >= fields.Count)
+
+                    Control target = null;
+                    if (e.Key == Key.Up || e.Key == Key.Down)
                     {
-                        // Aakhri field: Enter = Save/confirm agar diya gaya ho.
-                        if (e.Key == Key.Enter && onLastEnter != null)
-                        {
-                            onLastEnter();
-                            e.Handled = true;
-                        }
-                        return;
+                        target = FieldAboveBelow(root, fields, src as Control,
+                            e.Key == Key.Down);
+                        if (target == null) return;
                     }
-                    var target = fields[j];
+                    else
+                    {
+                        int j = (e.Key == Key.Left) ? i - 1 : i + 1;
+                        if (j < 0) return;
+                        if (j >= fields.Count)
+                        {
+                            // Aakhri field: Enter = Save/confirm agar diya gaya ho.
+                            if (e.Key == Key.Enter && onLastEnter != null)
+                            {
+                                onLastEnter();
+                                e.Handled = true;
+                            }
+                            return;
+                        }
+                        target = fields[j];
+                    }
+                    target.BringIntoView();
                     if (target.Focus())
                     {
                         var t = target as TextBox;
@@ -686,6 +902,96 @@ namespace Pharmacy.App
                     LogError(ex);
                 }
             };
+        }
+
+        // Up/Down ke liye wohi column wala khaana: neeche/oopar ki
+        // sab se qareeb row mein jis khaane ka center x sab se qareeb
+        // ho. Score mein x ka faasla zyada wazan rakhta hai taake
+        // sath wale column ki bajaye wohi column mile, chahe oopar
+        // header/footer ke khaane bhi hon.
+        private static Control FieldAboveBelow(FrameworkElement root,
+            List<Control> fields, Control src, bool down)
+        {
+            Rect srcRect;
+            if (!TryBounds(root, src, out srcRect)) return null;
+            double srcCx = srcRect.Left + srcRect.Width / 2;
+            double srcCy = srcRect.Top + srcRect.Height / 2;
+            Control best = null;
+            double bestScore = double.MaxValue;
+            foreach (var c in fields)
+            {
+                if (c == src) continue;
+                Rect r;
+                if (!TryBounds(root, c, out r)) continue;
+                double cy = r.Top + r.Height / 2;
+                double dy = down ? cy - srcCy : srcCy - cy;
+                if (dy < 6) continue; // wohi row ke khaane nahi
+                double dx = Math.Abs((r.Left + r.Width / 2) - srcCx);
+                double score = dy + dx * 2;
+                if (score < bestScore) { bestScore = score; best = c; }
+            }
+            return best;
+        }
+
+        private static bool TryBounds(FrameworkElement root, Control c, out Rect rect)
+        {
+            rect = Rect.Empty;
+            try
+            {
+                if (c == null || c.ActualWidth <= 0 || c.ActualHeight <= 0) return false;
+                rect = c.TransformToAncestor(root)
+                    .TransformBounds(new Rect(0, 0, c.ActualWidth, c.ActualHeight));
+                return true;
+            }
+            catch { return false; }
+        }
+
+        // Screen khulte hi keyboard kisi kaam ke khaane par ho
+        // (mouse-free): pehla editable khaana (search samait), warna
+        // pehli list, warna pehla button.
+        public static void FocusFirstInput(DependencyObject root)
+        {
+            try
+            {
+                var editables = new List<Control>();
+                CollectFocusables(root, editables, true);
+                foreach (var c in editables)
+                    if (c.Focus())
+                    {
+                        var t = c as TextBox;
+                        if (t != null && (t.Tag as string) == "search") t.SelectAll();
+                        return;
+                    }
+                var rest = new List<Control>();
+                CollectFocusables(root, rest, false);
+                foreach (var c in rest)
+                    if (c.Focus()) return;
+            }
+            catch (Exception ex) { LogError(ex); }
+        }
+
+        private static void CollectFocusables(DependencyObject parent,
+            List<Control> into, bool editablesOnly)
+        {
+            int n = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < n; i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var c = child as Control;
+                if (c != null && c.IsVisible && c.IsEnabled && c.Focusable &&
+                    c.IsTabStop)
+                {
+                    bool editable = IsEditable(child);
+                    var t = child as TextBox;
+                    if (t != null && t.IsReadOnly) editable = false;
+                    if (editablesOnly ? editable
+                        : (child is DataGrid || child is Button))
+                        into.Add(c);
+                }
+                if (child is ComboBox || child is DatePicker || child is DataGrid)
+                    continue;
+                CollectFocusables(child, into, editablesOnly);
+            }
         }
 
         private static bool IsEditable(DependencyObject o)
@@ -745,6 +1051,26 @@ namespace Pharmacy.App
                 w.Owner = Application.Current.MainWindow;
             else
                 w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            // Har dialog keyboard se band bhi ho aur khulte hi focus
+            // kisi kaam ki jagah par ho (mouse-free). Khula dropdown
+            // ya search suggestions pehle band hon, dialog baad mein.
+            // Dialog ka apna Loaded focus is ke baad chalta hai, wo
+            // is par jeet jata hai jahan khaas focus rakha gaya hai.
+            w.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key != Key.Escape || e.Handled) return;
+                var src = e.OriginalSource as FrameworkElement;
+                if (src != null && (src.Tag as string) == "search") return;
+                if (CloseOpenDropDown(e)) { e.Handled = true; return; }
+                try { w.DialogResult = false; }
+                catch { w.Close(); }
+                e.Handled = true;
+            };
+            w.Loaded += delegate
+            {
+                var contentEl = content as DependencyObject;
+                if (contentEl != null) FocusFirstInput(contentEl);
+            };
             return w;
         }
     }

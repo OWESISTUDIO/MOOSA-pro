@@ -14,6 +14,9 @@ namespace Pharmacy.App
         public static string DataFolder;
         public static string UserName = "";
         public static Role UserRole = Role.User;
+        // Support number: login screen aur Settings dono yahin se
+        // lete hain taake number kabhi do jagah alag na ho.
+        public const string SupportPhone = "+923214929041";
         public static bool IsAdmin { get { return UserRole == Role.Admin; } }
         // Pharmacy name optional hai: khaali ho sakta hai, koi majboori nahi.
         public static string PharmacyName
@@ -43,7 +46,13 @@ namespace Pharmacy.App
             AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs args)
             {
                 var ex = args.ExceptionObject as Exception;
-                if (ex != null) Ui.LogError(ex);
+                if (ex != null)
+                {
+                    Ui.LogError(ex);
+                    // Crash voice.log mein bhi — ek hi file
+                    // bhejne se poori kahani mil jaye.
+                    VoiceLog.Write("CRASH (unhandled)", ex);
+                }
             };
             System.Threading.Tasks.TaskScheduler.UnobservedTaskException +=
                 delegate(object s, System.Threading.Tasks.UnobservedTaskExceptionEventArgs args)
@@ -63,6 +72,15 @@ namespace Pharmacy.App
                 Shutdown(1);
                 return;
             }
+            // Voice log ki pehli line: konsa version, konsa
+            // Windows — log parhne wale ko foran pata chale.
+            VoiceLog.Write("=== MOOSApro " +
+                System.Reflection.Assembly.GetExecutingAssembly()
+                    .GetName().Version + " khula | " +
+                Environment.OSVersion + " | " +
+                (Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit") +
+                " Windows, process " +
+                (Environment.Is64BitProcess ? "64-bit" : "32-bit") + " ===");
             AutoBackupDaily();
             // License gate: trial / activation check before login.
             // Locked or expired -> activation screen only (data untouched).
@@ -78,6 +96,7 @@ namespace Pharmacy.App
 
         private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
         {
+            VoiceLog.Write("CRASH roka gaya (dispatcher)", e.Exception);
             Ui.Err(e.Exception);
             e.Handled = true;
         }
@@ -109,7 +128,10 @@ namespace Pharmacy.App
             string path = DbPath;
             Db = new PharmacyDb(path, delegate
             {
-                return new SQLiteConnection("Data Source=" + path + ";Version=3;");
+                // Pooling=False: ek hi lambi connection hai, pool ka
+                // faida nahi — aur pooled handle restore/backup par
+                // wal/shm band nahi hone deta tha.
+                return new SQLiteConnection("Data Source=" + path + ";Version=3;Pooling=False;");
             });
 #if NORDIC_PREVIEW
             if (fresh) Db.SeedIfEmpty();

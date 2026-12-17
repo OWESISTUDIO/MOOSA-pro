@@ -70,8 +70,14 @@ namespace Pharmacy.Core
                     throw new InvalidDataException("Backup integrity check failed.");
                 cmd.CommandText="SELECT count(*) FROM sqlite_master WHERE type='table' AND name IN ('settings','medicines','batches','bills','bill_items','purchases','purchase_items','users')";
                 if (Convert.ToInt32(cmd.ExecuteScalar())!=8) throw new InvalidDataException("MOOSApro backup required.");
+                // Admin password khatam kiya ho to hash jaan boojh
+                // kar nahi hota — aisi backup bhi mukammal hai.
                 cmd.CommandText="SELECT value FROM settings WHERE key='admin_pass_hash'";
-                if (string.IsNullOrEmpty(Convert.ToString(cmd.ExecuteScalar()))) throw new InvalidDataException("Incomplete backup.");
+                string passHash=Convert.ToString(cmd.ExecuteScalar());
+                cmd.CommandText="SELECT value FROM settings WHERE key='admin_password_enabled'";
+                string passEnabled=Convert.ToString(cmd.ExecuteScalar());
+                if (string.IsNullOrEmpty(passHash) && passEnabled!="0")
+                    throw new InvalidDataException("Incomplete backup.");
             }
         }
 
@@ -90,6 +96,10 @@ namespace Pharmacy.Core
                 // Prove schema upgrades work on a disposable copy first.
                 using (var probe=new PharmacyDb(staged,()=>open(staged))) probe.FlushBackup();
                 FlushBackup();
+                // CloseForBackup pool bhi saaf karta hai, is liye
+                // apni connection ki wal/shm band ho jati hain.
+                // Is ke baad bhi wal/shm hon to asal mein doosri
+                // session khuli hai — wahan rukna hi safety hai.
                 CloseForBackup();
                 bool swapped=false;
                 try
@@ -100,11 +110,14 @@ namespace Pharmacy.Core
                     swapped=true;
                     Reopen();
                     VerifyDatabase(_conn);
+                    // Restore ke baad purani undo history ka
+                    // matlab nahi — data badal chuka hai.
+                    ClearUndoHistory();
                     return safety;
                 }
                 catch
                 {
-                    if (_conn!=null) { _conn.Dispose(); _conn=null; }
+                    CloseAndClearPools();
                     if (swapped)
                     {
                         File.Delete(Path+"-wal");

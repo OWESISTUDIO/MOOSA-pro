@@ -9,7 +9,7 @@
 ; Upgrade par customer ka data kabhi overwrite nahi hota.
 
 #define MyAppName "PharmaPro"
-#define MyAppVersion "1.28.0"
+#define MyAppVersion "1.29.0"
 #define MyAppPublisher "PharmaPro"
 #define MyAppExeName "PharmaPro.exe"
 #define DistDir "..\dist\PharmaPro"

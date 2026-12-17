@@ -36,6 +36,9 @@ namespace Pharmacy.Core
         // sakte hain. Khaali/0 = koi default nahi.
         public decimal DiscountPct; public decimal DiscountPct2;
         public decimal GstPct;
+        // Lock for Sale (SeaSoft): ye dawai bill par nahi bikegi
+        // jab tak Admin unlock na kare. Purchase/stock chalega.
+        public bool LockForSale;
         public int StockUnits; // filled by queries
         public bool HasBatch; // koi stock record hai ya nahi (filled by queries)
         public DateTime? NearestExpiry;
@@ -71,6 +74,16 @@ namespace Pharmacy.Core
             decimal pct = (m.RetailRate - TpPackRate(m)) / m.RetailRate * 100m;
             return Math.Round(pct, 1, MidpointRounding.AwayFromZero);
         }
+        // Medicine edit (FAISAL): retail badalte hi TP khud bane —
+        // retail par itna % discount, default 15% (400 -> 340).
+        // % khaana label ke sath hai, badal sakte hain.
+        public const decimal DefaultTpPct = 15m;
+        public static decimal FromRetail(decimal retailPack, decimal pct)
+        {
+            if (retailPack <= 0) return 0m;
+            decimal p = Math.Max(0m, Math.Min(100m, pct));
+            return Money.Round(retailPack * (1m - p / 100m));
+        }
         // Values se (medicine edit mein live): retail/tp pack rates.
         public static decimal TpPct(decimal retailPack, decimal tpPack)
         {
@@ -90,6 +103,17 @@ namespace Pharmacy.Core
             decimal after1 = Money.Round(gross * (1m - Clamp(p1) / 100m));
             decimal after2 = Money.Round(after1 * (1m - Clamp(p2) / 100m));
             return gross - after2;
+        }
+        // Discount ke baad asal rate: TP 280.5 par 55+2% =
+        // 280.5 -> 126.225 -> 123.70 (FAISAL ki misal). Whole
+        // discount bhi ho to wo bhi isi tartib se aakhir mein.
+        public static decimal Net(decimal gross, decimal p1, decimal p2,
+            decimal wholePct = 0m)
+        {
+            decimal net = gross * (1m - Clamp(p1) / 100m)
+                              * (1m - Clamp(p2) / 100m)
+                              * (1m - Clamp(wholePct) / 100m);
+            return Math.Round(net, 2, MidpointRounding.AwayFromZero);
         }
         // Parchi/list par: "15+2%" dono hon to, warna "15%".
         public static string Text(decimal p1, decimal p2)
@@ -316,6 +340,37 @@ namespace Pharmacy.Core
             t.Profit = Money.Round(t.Profit - t.BillDiscount);
             return t;
         }
+        // Billing Balance (FAISAL/SeaSoft): party ka purana
+        // balance bill bante waqt nahi badalta — is bill ka asar
+        // save honay par ata hai, agle bill par updated Balance
+        // dikhta hai. Modify mein is bill ka purana baqi pehle
+        // se khate mein hai, is liye purana Balance nikalne ke
+        // liye wo minus hota hai (dohra hisaab na ho).
+        public static decimal PreviousBalance(decimal currentBalance,
+            decimal editingBillDue, bool editingSameParty)
+        {
+            return Money.Round(currentBalance -
+                (editingSameParty ? editingBillDue : 0m));
+        }
+        // Total Balance preview: purana Balance + is bill ka
+        // baqi (Total - Paid). Zyada paid ho to balance kam.
+        public static decimal TotalBalance(decimal previousBalance,
+            decimal billTotal, decimal paid)
+        {
+            return Money.Round(previousBalance + billTotal - paid);
+        }
+        // Bill mein wahi dawai dobara na aye (FAISAL): pehle se
+        // mojood dawai ka row number (0 se), na ho to -1.
+        // Billing screen isi par duplicate add rokta hai —
+        // qty khud nahi barhti, Enter se usi row par jate hain.
+        public static int IndexOfMedicine(IList<BillLine> lines, long medicineId)
+        {
+            if (lines == null) return -1;
+            for (int i = 0; i < lines.Count; i++)
+                if (lines[i] != null && lines[i].MedicineId == medicineId)
+                    return i;
+            return -1;
+        }
         public static decimal PerUnitRate(decimal packRate, int unitsPerPack)
         {
             if (unitsPerPack <= 1) return Money.Round(packRate);
@@ -365,6 +420,10 @@ namespace Pharmacy.Core
         public long? PartyId; public decimal DiscountPct; public List<BillLine> Lines = new List<BillLine>();
         public bool DiscountUseAmount; public decimal DiscountAmount;
         public decimal GstPct;
+        // FAISAL: draft mein haath se likha invoice number/date
+        // bhi save ho — draft khule to wahi number/date aye.
+        // Null = default (agla number / aaj ki date).
+        public long? InvoiceNo; public DateTime? BillDate;
         public decimal Total;
     }
     public class ReportRow { public string Label; public int Bills; public decimal Sales; public decimal Profit; }
@@ -394,6 +453,11 @@ namespace Pharmacy.Core
         public int Bills; public decimal Sales; public decimal Gross; public decimal Profit;
         public decimal Discount; public decimal SalesTax; public decimal Gst;
         public decimal PurchaseGst; // purchase par diya GST (input)
+        // Cash book (SeaSoft Accounts): Cash In / Cash Out /
+        // Expense — Net Profit = sale profit + Cash In
+        // - Cash Out - Expense.
+        public decimal CashIn; public decimal CashOut; public decimal Expense;
+        public decimal NetProfit { get { return Money.Round(Profit + CashIn - CashOut - Expense); } }
         public int ReturnsCount; public decimal ReturnsAmount;
         public int WalkInBills; public decimal WalkInSales;
         public int WholesaleBills; public decimal WholesaleSales;
@@ -435,6 +499,36 @@ namespace Pharmacy.Core
             }
         }
         public decimal Rate; public decimal DiscountPct; public decimal DiscountPct2;
+        // F9 (FAISAL): sab wholesalers ko di hui rates ki
+        // poori detail — kis ko, kab, kitne ki, discount
+        // kitna tha (walk-in shamil nahi).
+        public string PartyName; public string CustomerName;
+        public BillType Type; public string UserName; public string Status;
+        public decimal GstPct; public decimal Amount;
+        public decimal BillDiscountPct; public int UnitsPerPack = 1;
+        public string WhoText
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(PartyName)) return PartyName;
+                if (!string.IsNullOrWhiteSpace(CustomerName) &&
+                    !string.Equals(CustomerName.Trim(), "Walk-in",
+                        StringComparison.OrdinalIgnoreCase))
+                    return CustomerName;
+                return "Retail";
+            }
+        }
+        // Discount ke baad asal pack rate jo para.
+        public decimal NetRate
+        {
+            get
+            {
+                decimal net = Rate
+                    * (1m - Math.Max(0m, Math.Min(100m, DiscountPct)) / 100m)
+                    * (1m - Math.Max(0m, Math.Min(100m, DiscountPct2)) / 100m);
+                return Math.Round(net, 2);
+            }
+        }
     }
 
     // F8: selected dawai ki purchase rate history — har purchase
@@ -471,6 +565,15 @@ namespace Pharmacy.Core
         public decimal MasterTpPerLoose
         { get { return TpRate / Math.Max(1, UnitsPerPack); } }
         public decimal MasterTpPct { get { return Tp.TpPct(RetailRate, TpRate); } }
+        // Asal TP hisaab (FAISAL): is purchase ka TP rate
+        // CostRate hai (280.5), us par Discount 55+2% lag kar
+        // Net 123.7/item para. Master wholesale (157.5) aur
+        // us se bana TP 50% yahan nahi dikhana — wo is
+        // purchase ka rate nahi hai.
+        public decimal NetTpRate
+        { get { return Discounts.Net(CostRate, DiscountPct, DiscountPct2, WholeDiscountPct); } }
+        public decimal NetTpPerLoose
+        { get { return NetTpRate / (IsBox ? Math.Max(1, UnitsPerPack) : 1); } }
         public string QtyText
         {
             get
@@ -511,6 +614,7 @@ namespace Pharmacy.Core
         public decimal GstPct;
         public string BatchNo; public DateTime? Expiry;
         public long BatchId;          // stock batch jo is line se bana
+        public int ShortOffset;       // kitna stock SHORT kami mein offset hua
 
         public int PaidUnits { get { return checked(Qty * (IsBox ? Math.Max(1, UnitsPerPack) : 1) + ExtraLoose); } }
         public int FreeUnits { get { return checked(FreeQty * (IsBox ? Math.Max(1, UnitsPerPack) : 1) + FreeLooseQty); } }
@@ -553,6 +657,9 @@ namespace Pharmacy.Core
     {
         public long Id; public long SupplierId; public string SupplierName;
         public DateTime Date;
+        // Doc No / Doc Date (SeaSoft): supplier invoice ka
+        // number aur us ki date — purchase date se alag.
+        public string DocNo; public DateTime? DocDate;
         public decimal Gross; public decimal Discount; public decimal DiscountPct;
         // GST (FAISAL): purchase par GST % khaana — discount ke
         // baad wali rakam par, supplier total mein judta hai.
@@ -561,6 +668,36 @@ namespace Pharmacy.Core
         public decimal Total; public decimal Paid;
         public decimal Baqi { get { return Total - Paid; } }
         public List<PurchaseLine> Lines = new List<PurchaseLine>();
+    }
+
+    // Hold Invoice (SeaSoft purchase): adhoori purchase hold
+    // par rakh do — stock/khata nahi badalta, baad mein khol
+    // kar mukammal karke Save kar do.
+    public class PurchaseHoldRecord
+    {
+        public long Id; public DateTime Updated;
+        public long SupplierId; public string SupplierName;
+        public string DocNo; public DateTime? DocDate;
+        public decimal DiscountPct; public decimal Paid; public decimal Total;
+        public List<PurchaseLine> Lines = new List<PurchaseLine>();
+    }
+
+    // Cash book entry (SeaSoft Accounts): CashIn = doosri
+    // aamdani, CashOut = cash payment, Expense = kharcha.
+    public class CashEntry
+    {
+        public long Id; public DateTime Date; public string Kind;
+        public decimal Amount; public string Note; public string UserName;
+        public string KindText
+        {
+            get
+            {
+                if (Kind == "CashIn") return "Cash In";
+                if (Kind == "CashOut") return "Cash Out";
+                if (Kind == "Expense") return "Expense";
+                return Kind ?? "";
+            }
+        }
     }
 
     // Purchase totals: item discount har line mein, phir poori

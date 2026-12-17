@@ -19,24 +19,28 @@ namespace Pharmacy.App.Views
             _recoveryTimer.Tick += delegate { SaveRecovery(); };
             _newPanel.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler(delegate { ScheduleRecovery(); }),true);
             _supplierCombo.SelectionChanged += delegate { ScheduleRecovery(); };
+            _docDate.SelectedDateChanged += delegate { ScheduleRecovery(); };
             Loaded += delegate { if (!_attempted) Recover(); };
             Unloaded += delegate { if (_recoveryTimer.IsEnabled) SaveRecovery(); };
         }
         private void ScheduleRecovery()
         {
-            if (!_recoveryReady || _loadingEdit || _saving || _editPurchaseId!=0 || _lines.Count==0) return;
+            if (!_recoveryReady || _loadingEdit || _saving || _editPurchaseId!=0 || _holdId!=0 || _lines.Count==0) return;
             _recoveryTimer.Stop();
             _recoveryTimer.Start();
         }
         private void SaveRecovery()
         {
             _recoveryTimer.Stop();
-            if (!_recoveryReady || _loadingEdit || _saving || _editPurchaseId!=0) return;
+            if (!_recoveryReady || _loadingEdit || _saving || _editPurchaseId!=0 || _holdId!=0) return;
             try
             {
                 var doc=new XElement("purchase",new XAttribute("supplier",SelectedSupplierId()??0),
                     new XAttribute("discount",_wholeDisc.Text),new XAttribute("paid",_paid.Text),
-                    new XAttribute("batch",_batch.Text),new XAttribute("expiry",_expiry.Text));
+                    new XAttribute("batch",_batch.Text),new XAttribute("expiry",_expiry.Text),
+                    new XAttribute("docNo",_docNo.Text),
+                    new XAttribute("docDate",_docDate.SelectedDate.HasValue
+                        ? _docDate.SelectedDate.Value.ToString("yyyy-MM-dd") : ""));
                 foreach (var v in _lines)
                 {
                     var row=new XElement("item",new XAttribute("id",v.Med.Id),new XAttribute("pack",v.PackSize));
@@ -76,6 +80,10 @@ namespace Pharmacy.App.Views
                 LoadSuppliers((long)doc.Attribute("supplier"));
                 _batch.Text=(string)doc.Attribute("batch");
                 _expiry.Text=(string)doc.Attribute("expiry");
+                _docNo.Text=(string)doc.Attribute("docNo") ?? "";
+                DateTime docDate;
+                _docDate.SelectedDate=DateTime.TryParse((string)doc.Attribute("docDate"),out docDate)
+                    ? docDate : (DateTime?)null;
                 _wholeDisc.Text=(string)doc.Attribute("discount");
                 _paid.Text=(string)doc.Attribute("paid");
                 _rowsPanel.Children.Clear();

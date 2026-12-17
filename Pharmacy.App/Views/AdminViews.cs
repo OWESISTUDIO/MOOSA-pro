@@ -20,15 +20,17 @@ namespace Pharmacy.App.Views
         private TextBlock _supplierHint;
         private SearchPicker _search;
         private StackPanel _rowsPanel;
-        private TextBox _batch, _paid, _wholeDisc;
+        private TextBox _batch, _paid, _wholeDisc, _docNo;
+        private DatePicker _docDate;
         private TextBox _expiry;
         private TextBlock _balance;
         private LineVm _active;
         private Expander _defaults;
         private TextBlock _totalLabel, _subLabel, _status;
-        private Button _saveBtn, _cancelEditBtn, _newTabBtn, _listTabBtn;
-        private Grid _newPanel, _listPanel, _listHost;
-        private DataGrid _listGrid;
+        private Button _saveBtn, _cancelEditBtn, _newTabBtn, _listTabBtn, _holdTabBtn, _holdBtn;
+        private Grid _newPanel, _listPanel, _listHost, _holdPanel, _holdHost;
+        private DataGrid _listGrid, _holdGrid;
+        private long _holdId; // khuli hui hold invoice (Save par khatam)
         private TextBox _listSearch;
         private bool _saving;
         private bool _loadingEdit, _applyingSide;
@@ -36,6 +38,11 @@ namespace Pharmacy.App.Views
         // khulti hai, Save par wahi purchase update — stock adjust.
         private long _editPurchaseId;
         private readonly List<LineVm> _lines = new List<LineVm>();
+        // Hati hui row ka undo/redo (Ctrl+Z / Ctrl+Y).
+        private readonly Stack<KeyValuePair<int, LineVm>> _removedUndo =
+            new Stack<KeyValuePair<int, LineVm>>();
+        private readonly Stack<KeyValuePair<int, LineVm>> _removedRedo =
+            new Stack<KeyValuePair<int, LineVm>>();
 
         private class LineVm
         {
@@ -125,6 +132,29 @@ namespace Pharmacy.App.Views
             topGrid.Children.Add(searchBar);
             DockPanel.SetDock(_status, Dock.Top);
             topGrid.Children.Add(_status);
+            // Doc No / Doc Date (SeaSoft): supplier invoice ka
+            // number aur date — ek slim line, khaali bhi chalega.
+            _docNo = Ui.Input();
+            _docNo.MaxLength = 40;
+            _docDate = new DatePicker { MinHeight = 36, Width = 150, FontSize = 14 };
+            var docRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(2, 0, 0, 6)
+            };
+            var docNoField = Ui.Field("Doc No", _docNo);
+            docNoField.Width = 190;
+            docRow.Children.Add(docNoField);
+            var docDateField = Ui.Col(Ui.T("Doc Date", 13, true), _docDate);
+            docDateField.Margin = new Thickness(12, 0, 0, 0);
+            docRow.Children.Add(docDateField);
+            var docHint = Ui.T("Supplier invoice ka number/date (khaali bhi chalega)",
+                12.5, false, Ui.Muted, true);
+            docHint.VerticalAlignment = VerticalAlignment.Bottom;
+            docHint.Margin = new Thickness(12, 0, 0, 8);
+            docRow.Children.Add(docHint);
+            DockPanel.SetDock(docRow, Dock.Top);
+            topGrid.Children.Add(docRow);
 
             _wholeDisc = Ui.Input();
             _paid = Ui.Input("", 17);
@@ -139,15 +169,24 @@ namespace Pharmacy.App.Views
             _saveBtn.Click += delegate { Save(); };
             _cancelEditBtn = Ui.Btn("Cancel Edit", "GhostBtn");
             _cancelEditBtn.Visibility = Visibility.Collapsed;
-            _cancelEditBtn.Click += delegate { ClearForm(); ShowList(); };
+            _cancelEditBtn.Click += delegate
+            {
+                bool wasHold = _holdId > 0;
+                ClearForm();
+                if (wasHold) ShowHold(); else ShowList();
+            };
+            _holdBtn = Ui.Btn("Hold Invoice", "OutlineBtn");
+            _holdBtn.MinHeight = 46;
+            _holdBtn.ToolTip = "Adhoori purchase hold par rakh den — stock/khata nahi badlega, Hold tab se wapis khulegi.";
+            _holdBtn.Click += delegate { HoldInvoice(); };
             var pay = new Grid();
             int index = 0;
             foreach (var item in new FrameworkElement[] { Ui.Field("Discount %", _wholeDisc),
                 AmountField("GST",_subLabel,Ui.CardBg), AmountField("Total",_totalLabel,Ui.Mint100),
-                Ui.Field("Paid",_paid), AmountField("Balance",_balance,Ui.AmberBg),_saveBtn })
+                Ui.Field("Paid",_paid), AmountField("Balance",_balance,Ui.AmberBg),_holdBtn,_saveBtn })
             {
                 pay.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(
-                    new double[]{1,1.15,1.7,1.35,1.65,1.55}[index], GridUnitType.Star) });
+                    new double[]{0.95,1.05,1.55,1.25,1.5,1.35,1.5}[index], GridUnitType.Star) });
                 Grid.SetColumn(item,index++);
                 item.Margin = new Thickness(5,0,5,0);
                 item.VerticalAlignment = VerticalAlignment.Center;
@@ -165,16 +204,20 @@ namespace Pharmacy.App.Views
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
             _newTabBtn = Ui.Btn("Nayi Purchase", "PrimaryBtn");
             _listTabBtn = Ui.Btn("Purani Purchases", "GhostBtn");
-            _newTabBtn.MinHeight = _listTabBtn.MinHeight = 40;
+            _holdTabBtn = Ui.Btn("Hold Invoices", "GhostBtn");
+            _newTabBtn.MinHeight = _listTabBtn.MinHeight = _holdTabBtn.MinHeight = 40;
             _listTabBtn.Margin = new Thickness(8, 0, 0, 0);
+            _holdTabBtn.Margin = new Thickness(8, 0, 0, 0);
             _newTabBtn.Click += delegate { ShowNew(); };
             _listTabBtn.Click += delegate { ShowList(); };
+            _holdTabBtn.Click += delegate { ShowHold(); };
             var tabs = new DockPanel { Margin = new Thickness(0,0,0,7) };
             var supplier = Ui.T("Supplier *",14,true);
             supplier.VerticalAlignment = VerticalAlignment.Center;
             supplier.Margin = new Thickness(16,0,8,0);
             tabs.Children.Add(_newTabBtn);
             tabs.Children.Add(_listTabBtn);
+            tabs.Children.Add(_holdTabBtn);
             tabs.Children.Add(_cancelEditBtn);
             tabs.Children.Add(supplier);
             DockPanel.SetDock(newSupplier,Dock.Right);
@@ -190,20 +233,25 @@ namespace Pharmacy.App.Views
             _listPanel = new Grid();
             _listPanel.Visibility = Visibility.Collapsed;
             var listDock = new DockPanel();
-            var listSearchBox = Ui.SearchBox("Purchase number ya supplier naam likhen…", 360, out _listSearch);
+            var listSearchBox = Ui.SearchBox("Purchase / Doc number ya supplier naam likhen…", 380, out _listSearch);
             var debounced = Ui.Debounce(150, RefreshList);
             _listSearch.TextChanged += delegate { debounced(); };
             var listBar = ViewKit.ToolbarRow(listSearchBox);
             DockPanel.SetDock(listBar, Dock.Top);
             listDock.Children.Add(listBar);
+            // 1366x768@125% (~1053 grid): fixed 834 + Supplier star
+            // (min 150) = 984 — View/Modify/Delete poore dikhen.
+            // Pehle fixed 1018 + 150 = 1168 tha, actions right se
+            // kat jate thay (buttons asal mein ~183 chahiye).
             _listGrid = Ui.Grid(
-                Ui.Col("Purchase", "NoText", 84),
-                Ui.Col("Date / Time", "DateText", 168),
+                Ui.Col("Purchase", "NoText", 68),
+                Ui.Col("Date / Time", "DateText", 150),
                 Ui.Col("Supplier", "SupplierText", 0),
-                Ui.Col("Total", "TotalText", 116, null, true),
-                Ui.Col("Paid", "PaidText", 104, null, true),
-                Ui.Col("Baqi", "BaqiText", 104, null, true),
-                Ui.ActionsCol(292,
+                Ui.Col("Doc No / Date", "DocText", 128),
+                Ui.Col("Total", "TotalText", 104, null, true),
+                Ui.Col("Paid", "PaidText", 92, null, true),
+                Ui.Col("Baqi", "BaqiText", 92, null, true),
+                Ui.ActionsCol(200,
                     new Ui.RowAction("View", "GhostBtn",
                         delegate(object vm) { var v = vm as PurchaseVm; if (v != null) ViewPurchase(v.P.Id); }),
                     new Ui.RowAction("Modify", "PrimaryBtn",
@@ -215,12 +263,61 @@ namespace Pharmacy.App.Views
                 var v = _listGrid.SelectedItem as PurchaseVm;
                 if (v != null) LoadForEdit(v.P.Id);
             };
+            _listGrid.PreviewKeyDown += delegate(object s2, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                {
+                    var v = _listGrid.SelectedItem as PurchaseVm;
+                    if (v != null) LoadForEdit(v.P.Id);
+                    e.Handled = true;
+                }
+            };
             Ui.SearchToGrid(_listSearch, _listGrid);
             _listHost = ViewKit.ListHost(_listGrid,
                 "Koi purchase nahi hai",
                 "Nayi Purchase se pehli purchase karen — purani yahan dikhengi.");
             listDock.Children.Add(_listHost);
             _listPanel.Children.Add(listDock);
+
+            _holdPanel = new Grid();
+            _holdPanel.Visibility = Visibility.Collapsed;
+            var holdDock = new DockPanel();
+            var holdNote = Ui.T("Hold par rakhi adhoori purchases — Open karke mukammal karen, phir Save Purchase dabayen. Hold se stock/khata nahi badalta.",
+                13.5, false, Ui.Muted, true);
+            holdNote.Margin = new Thickness(2, 0, 0, 10);
+            DockPanel.SetDock(holdNote, Dock.Top);
+            holdDock.Children.Add(holdNote);
+            _holdGrid = Ui.Grid(
+                Ui.Col("Hold", "NoText", 68),
+                Ui.Col("Date / Time", "DateText", 150),
+                Ui.Col("Supplier", "SupplierText", 0),
+                Ui.Col("Doc No / Date", "DocText", 128),
+                Ui.Col("Total", "TotalText", 104, null, true),
+                Ui.Col("Paid", "PaidText", 92, null, true),
+                Ui.ActionsCol(196,
+                    new Ui.RowAction("Open", "PrimaryBtn",
+                        delegate(object vm) { var v = vm as PurchaseHoldVm; if (v != null) OpenHold(v.H.Id); }),
+                    new Ui.RowAction("Delete", "DangerBtn",
+                        delegate(object vm) { var v = vm as PurchaseHoldVm; if (v != null) DeleteHold(v.H); })));
+            _holdGrid.MouseDoubleClick += delegate
+            {
+                var v = _holdGrid.SelectedItem as PurchaseHoldVm;
+                if (v != null) OpenHold(v.H.Id);
+            };
+            _holdGrid.PreviewKeyDown += delegate(object s2, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                {
+                    var v = _holdGrid.SelectedItem as PurchaseHoldVm;
+                    if (v != null) OpenHold(v.H.Id);
+                    e.Handled = true;
+                }
+            };
+            _holdHost = ViewKit.ListHost(_holdGrid,
+                "Koi hold invoice nahi hai",
+                "Nayi Purchase mein Hold Invoice dabayen — adhoori purchase yahan mehfooz rahegi.");
+            holdDock.Children.Add(_holdHost);
+            _holdPanel.Children.Add(holdDock);
 
             // Dono panels ek hi host mein (ek ke oopar ek, jo active
             // wahi dikhe). Pehle dono seedha page DockPanel mein thay:
@@ -232,10 +329,15 @@ namespace Pharmacy.App.Views
             var panelHost = new Grid();
             panelHost.Children.Add(_newPanel);
             panelHost.Children.Add(_listPanel);
+            panelHost.Children.Add(_holdPanel);
             page.Children.Add(panelHost);
 
             Content = page;
             page.PreviewKeyDown += Navigate;
+            // Header/footer khaanon (supplier, Doc No/Date, Discount,
+            // Paid) mein bhi arrow travel; row ke khaane Navigate
+            // pehle sambhal leta hai (Handled), is liye takrao nahi.
+            Ui.AttachArrowNav(page);
             EnableRecovery();
             RebuildRows();
         }
@@ -244,22 +346,51 @@ namespace Pharmacy.App.Views
         {
             LoadSuppliers(SelectedSupplierId());
             if (_listPanel.Visibility == Visibility.Visible) RefreshList();
+            if (_holdPanel.Visibility == Visibility.Visible) RefreshHold();
         }
 
         private void ShowNew()
         {
             _newPanel.Visibility = Visibility.Visible;
             _listPanel.Visibility = Visibility.Collapsed;
+            _holdPanel.Visibility = Visibility.Collapsed;
             _newTabBtn.SetResourceReference(StyleProperty, "PrimaryBtn");
             _listTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
+            _holdTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
+        }
+
+        private void ShowHold()
+        {
+            _newPanel.Visibility = Visibility.Collapsed;
+            _listPanel.Visibility = Visibility.Collapsed;
+            _holdPanel.Visibility = Visibility.Visible;
+            _newTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
+            _listTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
+            _holdTabBtn.SetResourceReference(StyleProperty, "PrimaryBtn");
+            RefreshHold();
+        }
+
+        private void RefreshHold()
+        {
+            try
+            {
+                var vms = new List<PurchaseHoldVm>();
+                foreach (var h in App.Db.ListPurchaseHolds()) vms.Add(new PurchaseHoldVm(h));
+                _holdGrid.ItemsSource = vms;
+                if (vms.Count > 0) _holdGrid.SelectedIndex = 0;
+                ViewKit.SetListEmpty(_holdHost, vms.Count == 0);
+            }
+            catch (Exception ex) { Ui.Err(ex); }
         }
 
         private void ShowList()
         {
             _newPanel.Visibility = Visibility.Collapsed;
             _listPanel.Visibility = Visibility.Visible;
+            _holdPanel.Visibility = Visibility.Collapsed;
             _newTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
             _listTabBtn.SetResourceReference(StyleProperty, "PrimaryBtn");
+            _holdTabBtn.SetResourceReference(StyleProperty, "GhostBtn");
             RefreshList();
         }
 
@@ -322,7 +453,7 @@ namespace Pharmacy.App.Views
                 if (_editPurchaseId==0 && _lines.Count>0) App.Db.SetSetting(RecoveryKey,"");
                 _recoveryTimer.Stop();
                 _loadingEdit = true;
-                _lines.Clear();
+                _lines.Clear(); _removedUndo.Clear(); _removedRedo.Clear();
                 // Side batch/expiry pehle saaf — pichli purchase ya
                 // nayi typing ka batch is purchase par na chipke.
                 _batch.Text = "";
@@ -352,11 +483,15 @@ namespace Pharmacy.App.Views
                     });
                 }
                 _editPurchaseId = pur.Id;
+                _holdId = 0;
+                _docNo.Text = pur.DocNo ?? "";
+                _docDate.SelectedDate = pur.DocDate;
                 LoadSuppliers(pur.SupplierId);
                 _wholeDisc.Text = pur.DiscountPct > 0 ? Ui.DecText(pur.DiscountPct) : "";
                 _paid.Text = Ui.DecText(pur.Paid);
                 _loadingEdit = false;
                 _saveBtn.Content = "Modify Save Karen";
+                _cancelEditBtn.Content = "Cancel Edit";
                 _cancelEditBtn.Visibility = Visibility.Visible;
                 ShowNew();
                 RebuildRows();
@@ -371,8 +506,11 @@ namespace Pharmacy.App.Views
         private void ClearForm()
         {
             _recoveryTimer.Stop();
-            _lines.Clear();
+            _lines.Clear(); _removedUndo.Clear(); _removedRedo.Clear();
             _editPurchaseId = 0;
+            _holdId = 0;
+            _docNo.Text = "";
+            _docDate.SelectedDate = null;
             _paid.Text = "";
             _batch.Text = "";
             _wholeDisc.Text = "";
@@ -380,6 +518,7 @@ namespace Pharmacy.App.Views
             _expiry.Clear();
             _loadingEdit = false;
             _saveBtn.Content = "Save Purchase";
+            _cancelEditBtn.Content = "Cancel Edit";
             _cancelEditBtn.Visibility = Visibility.Collapsed;
             RebuildRows();
             Recalc();
@@ -496,11 +635,11 @@ namespace Pharmacy.App.Views
         {
             Dispatcher.BeginInvoke(new Action(delegate
             {
-                if (vm.QtyBox != null && _lines.Contains(vm))
+                if (vm.Packs != null && _lines.Contains(vm))
                 {
-                    vm.QtyBox.BringIntoView();
-                    vm.QtyBox.Focus();
-                    vm.QtyBox.SelectAll();
+                    vm.Packs.BringIntoView();
+                    vm.Packs.Focus();
+                    vm.Packs.SelectAll();
                 }
             }), System.Windows.Threading.DispatcherPriority.Input);
         }
@@ -539,7 +678,7 @@ namespace Pharmacy.App.Views
         {
             var grid = Columns();
             int i=0;
-            foreach (var label in new[]{"Medicine","Qty\nLoose","Qty\nDabba","Free\nLoose","Free\nDabba",
+            foreach (var label in new[]{"Medicine","Qty\nDabba","Qty\nLoose","Free\nDabba","Free\nLoose",
                 "Batch No","Expiry","TP Rate\n/ Dabba","Disc 1\n%","Disc 2\n%","GST\n%","Amount",""})
             {
                 var t=Ui.T(label,12.5,true,Ui.White,true);
@@ -583,9 +722,11 @@ namespace Pharmacy.App.Views
             var label=Ui.Col(Ui.T(v.Med.Name,14,true,Ui.Ink,true), Ui.T(id+"  ·  Pack "+v.PackSize,12,false,Ui.Muted,true));
             label.Margin=new Thickness(0,0,5,0);
             g.Children.Add(label);
+            // Tarteeb (FAISAL): pehle Dabba, phir Loose — Qty aur
+            // Free dono mein; Enter/arrow bhi isi tarteeb se chalega.
             v.Fields=new[]{
-                v.QtyBox=Ui.Input(v.StartQty), v.Packs=Ui.Input(v.StartPacks),
-                v.FreeBox=Ui.Input(v.StartFree), v.FreePacks=Ui.Input(v.StartFreePacks),
+                v.Packs=Ui.Input(v.StartPacks), v.QtyBox=Ui.Input(v.StartQty),
+                v.FreePacks=Ui.Input(v.StartFreePacks), v.FreeBox=Ui.Input(v.StartFree),
                 v.BatchBox=Ui.Input(v.StartBatch), v.Exp=Ui.Input(ExpiryEntry.Display(v.StartExpiry)),
                 v.CostBox=Ui.Input(v.StartCost), v.DiscBox=Ui.Input(v.StartDisc),
                 v.Disc2Box=Ui.Input(v.StartDisc2), v.GstBox=Ui.Input(v.StartGst) };
@@ -624,9 +765,12 @@ namespace Pharmacy.App.Views
             v.AmountLabel=Ui.T("",15,true);
             var amount=new Viewbox { Child=v.AmountLabel, StretchDirection=StretchDirection.DownOnly, Margin=new Thickness(4) };
             Grid.SetColumn(amount,11); g.Children.Add(amount);
-            var remove=Ui.Btn("×","GhostBtn");
+            // Billing wale x jesa IconBtn: GhostBtn + local laal text
+            // press par kale background mein ghayab ho jata tha.
+            var remove=Ui.Btn("×","IconBtn");
+            remove.FontSize=18;
             remove.Padding=new Thickness(0); remove.MinWidth=0; remove.MinHeight=26;
-            remove.ToolTip="Remove item"; remove.Foreground=Ui.Red;
+            remove.ToolTip="Remove item";
             remove.Click+=delegate { Remove(v); };
             Grid.SetColumn(remove,12); g.Children.Add(remove);
             return v.Row=new Border { Background=Ui.Mint50, Child=g, BorderThickness=new Thickness(1),
@@ -636,12 +780,51 @@ namespace Pharmacy.App.Views
         private void Remove(LineVm v)
         {
             if (!Ui.Confirm(v.Med.Name+" ko is purchase se hatayen?")) return;
+            // Likhi hui values mehfooz kar len taake Ctrl+Z par
+            // row bilkul waisi hi wapis aye.
+            if (v.Fields!=null)
+            {
+                v.StartPacks=v.Packs.Text; v.StartQty=v.QtyBox.Text;
+                v.StartFreePacks=v.FreePacks.Text; v.StartFree=v.FreeBox.Text;
+                v.StartBatch=v.BatchBox.Text;
+                DateTime? exp;
+                if (ExpiryEntry.TryRead(v.Exp.Text,out exp)) v.StartExpiry=exp;
+                v.StartCost=v.CostBox.Text; v.StartDisc=v.DiscBox.Text;
+                v.StartDisc2=v.Disc2Box.Text; v.StartGst=v.GstBox.Text;
+            }
+            _removedUndo.Push(new KeyValuePair<int, LineVm>(_lines.IndexOf(v), v));
+            _removedRedo.Clear();
             _rowsPanel.Children.Remove(v.Row);
             _lines.Remove(v);
             SaveRecovery();
             _active=null;
             if (_lines.Count==0) RebuildRows();
-            Recalc(); SetStatus("",false); _search.FocusSearch();
+            Recalc(); SetStatus(v.Med.Name+" hata di. Ctrl+Z se wapis aa jayegi.",false);
+            _search.FocusSearch();
+        }
+
+        public bool TryLocalUndo()
+        {
+            if (_removedUndo.Count==0) return false;
+            var item=_removedUndo.Pop();
+            if (_lines.Contains(item.Value)) return true;
+            _lines.Insert(Math.Min(item.Key,_lines.Count), item.Value);
+            _removedRedo.Push(item);
+            RebuildRows(); SaveRecovery(); Recalc();
+            SetStatus(item.Value.Med.Name+" purchase mein wapis aa gayi.",false);
+            return true;
+        }
+
+        public bool TryLocalRedo()
+        {
+            if (_removedRedo.Count==0) return false;
+            var item=_removedRedo.Pop();
+            if (!_lines.Contains(item.Value)) return true;
+            _lines.Remove(item.Value);
+            _removedUndo.Push(item);
+            RebuildRows(); SaveRecovery(); Recalc();
+            SetStatus(item.Value.Med.Name+" purchase se phir hata di.",false);
+            return true;
         }
 
         private void Navigate(object sender, KeyEventArgs e)
@@ -658,6 +841,8 @@ namespace Pharmacy.App.Views
                 else { _defaults.IsExpanded=false; _search.FocusSearch(); }
                 return;
             }
+            if (e.Key==Key.Enter && box==_docNo)
+            { e.Handled=true; _docDate.Focus(); return; }
             if (e.Key==Key.Enter && (box==_wholeDisc || box==_paid))
             {
                 e.Handled=true;
@@ -667,13 +852,59 @@ namespace Pharmacy.App.Views
             if (_active==null) return;
             int i=Array.IndexOf(_active.Fields,box);
             if (i<0) return;
-            if (e.Key==Key.Delete && Keyboard.Modifiers==ModifierKeys.Control)
+            // Delete (FAISAL): select dawai purchase se hate,
+            // confirmation ke baad ek Enter se delete.
+            if (e.Key==Key.Delete &&
+                (Keyboard.Modifiers==ModifierKeys.None ||
+                 Keyboard.Modifiers==ModifierKeys.Control))
             { e.Handled=true; Remove(_active); return; }
             if (e.Key==Key.Up || e.Key==Key.Down)
             {
                 int row=_lines.IndexOf(_active)+(e.Key==Key.Up?-1:1);
-                if (row>=0 && row<_lines.Count) _lines[row].Fields[i].Focus();
+                if (row>=0 && row<_lines.Count)
+                {
+                    var target=_lines[row].Fields[i];
+                    if (_lines[row].Row!=null) _lines[row].Row.BringIntoView();
+                    target.Focus(); target.SelectAll();
+                }
                 e.Handled=true;
+                return;
+            }
+            if ((e.Key==Key.Left || e.Key==Key.Right) &&
+                Keyboard.Modifiers==ModifierKeys.None)
+            {
+                // Text ke beech mein caret pehle; kinare par ya poori
+                // value select ho to agla/pichla khaana (FAISAL).
+                string text=box.Text ?? "";
+                bool allSelected=text.Length>0 && box.SelectionLength>=text.Length;
+                if (!allSelected)
+                {
+                    if (e.Key==Key.Right && box.CaretIndex<text.Length) return;
+                    if (e.Key==Key.Left && box.SelectionStart>0) return;
+                }
+                int rowIndex=_lines.IndexOf(_active);
+                int nextField=i+(e.Key==Key.Right?1:-1);
+                e.Handled=true;
+                if (nextField>=0 && nextField<_active.Fields.Length)
+                {
+                    var target=_active.Fields[nextField];
+                    target.Focus(); target.SelectAll();
+                }
+                else if (e.Key==Key.Right && rowIndex+1<_lines.Count)
+                {
+                    var target=_lines[rowIndex+1].Fields[0];
+                    if (_lines[rowIndex+1].Row!=null)
+                        _lines[rowIndex+1].Row.BringIntoView();
+                    target.Focus(); target.SelectAll();
+                }
+                else if (e.Key==Key.Left && rowIndex>0)
+                {
+                    var prev=_lines[rowIndex-1];
+                    var target=prev.Fields[prev.Fields.Length-1];
+                    if (prev.Row!=null) prev.Row.BringIntoView();
+                    target.Focus(); target.SelectAll();
+                }
+                else if (e.Key==Key.Right) _search.FocusSearch();
                 return;
             }
             if (e.Key!=Key.Enter && e.Key!=Key.Tab) return;
@@ -686,29 +917,279 @@ namespace Pharmacy.App.Views
             else _active.Fields[next].Focus();
         }
 
+        // F3 (FAISAL): purchase mein select (active) dawai ki
+        // direct edit — rates waghaira yahin badal len. Save ho
+        // to is purchase ki us dawai wali har row par naya TP
+        // rate/discount/GST khud lag jata hai, qty/batch/expiry
+        // jo likha tha waisa hi rehta hai.
+        private void EditSelectedMedicine()
+        {
+            // Search list mein highlight dawai pehle, warna active row.
+            Medicine med = _search.HighlightedMedicine;
+            var active = _active;
+            if (med==null && active==null)
+            {
+                Ui.Err("Pehle dawai select karen (search list ya purchase ki row), phir F3 dabayen.");
+                return;
+            }
+            if (med==null) med = active.Med;
+            if (!Dialogs.EditMedicine(med)) { _search.FocusSearch(); return; }
+            Medicine fresh;
+            try { fresh = App.Db.GetMedicine(med.Id); }
+            catch (Exception ex) { Ui.Err(ex); return; }
+            if (fresh==null) { _search.FocusSearch(); return; }
+            // Rows dobara banti hain — pehle likhi hui values
+            // Start* mein mehfooz kar len taake kuch ghayab na ho.
+            foreach (var v in _lines)
+            {
+                if (v.Fields==null) continue;
+                v.StartQty=v.QtyBox.Text; v.StartPacks=v.Packs.Text;
+                v.StartFree=v.FreeBox.Text; v.StartFreePacks=v.FreePacks.Text;
+                v.StartBatch=v.BatchBox.Text;
+                DateTime? exp;
+                if (ExpiryEntry.TryRead(v.Exp.Text,out exp)) v.StartExpiry=exp;
+                v.StartCost=v.CostBox.Text; v.StartDisc=v.DiscBox.Text;
+                v.StartDisc2=v.Disc2Box.Text; v.StartGst=v.GstBox.Text;
+                if (v.Med.Id==fresh.Id)
+                {
+                    v.Med=fresh;
+                    v.PackSize=Math.Max(1,fresh.UnitsPerPack);
+                    v.StartCost=Ui.DecText4(Tp.TpPackRate(fresh));
+                    v.StartDisc=fresh.DiscountPct>0 ? Ui.DecText(fresh.DiscountPct) : "";
+                    v.StartDisc2=fresh.DiscountPct2>0 ? Ui.DecText(fresh.DiscountPct2) : "";
+                    v.StartGst=fresh.GstPct>0 ? Ui.DecText(fresh.GstPct) : "";
+                }
+            }
+            RebuildRows();
+            Recalc();
+            SaveRecovery();
+            SetStatus(fresh.Name+" edit ho gayi — naya TP rate purchase par lag gaya.",false);
+            if (active!=null && _lines.Contains(active))
+            {
+                _active=active;
+                if (active.Row!=null) SelectRow(active);
+                if (active.Med.Id==fresh.Id) FocusQty(active);
+                else _search.FocusSearch();
+            }
+            else _search.FocusSearch();
+        }
+
         public bool HandleShortcut(Key key, bool ctrl)
         {
-            if (key==Key.F3 || (ctrl && key==Key.F))
+            // Search ab Ctrl+F hai; F3 select dawai ki edit hai.
+            if (ctrl && key==Key.F)
             {
-                if (_listPanel.IsVisible) _listSearch.Focus(); else _search.FocusSearch();
+                // Hold mein chhupi hui Nayi Purchase search par focus
+                // na jaye — hold grid par hi rahe.
+                if (_listPanel.IsVisible) _listSearch.Focus();
+                else if (_holdPanel.IsVisible) _holdGrid.Focus();
+                else _search.FocusSearch();
+                return true;
+            }
+            if (_holdPanel.IsVisible)
+            {
+                if (key==Key.Escape) ShowNew();
+                else if (key==Key.F2 && _holdGrid.SelectedItem is PurchaseHoldVm)
+                    OpenHold(((PurchaseHoldVm)_holdGrid.SelectedItem).H.Id);
+                else if (key==Key.F2)
+                    Ui.Err("Pehle hold invoice select karen, phir F2 dabayen.");
+                // F3/F8 yahan bhi roken — pehle ye global handler se
+                // Billing par jump kar dete thay (List panel ki tarah).
+                else if (key==Key.F3 || key==Key.F8)
+                    Ui.Err("Pehle Hold invoice Open karen ya Nayi Purchase mein dawai select karen, phir " +
+                           (key==Key.F3 ? "F3 (edit)" : "F8 (purchase history)") + " dabayen.");
+                else if (key==Key.F12 || (ctrl && key==Key.S))
+                    Ui.Err("Yahan save nahi hoga — pehle Hold invoice Open karen, phir F12 / Ctrl+S se Save Purchase karen.");
+                else if (key==Key.F4 || key==Key.F6)
+                    Ui.Err("Supplier / Paid sirf Nayi Purchase mein hain — pehle Hold invoice Open karen.");
+                else return false;
                 return true;
             }
             if (_listPanel.IsVisible)
             {
                 if (key==Key.F2 && _listGrid.SelectedItem is PurchaseVm) LoadForEdit(((PurchaseVm)_listGrid.SelectedItem).P.Id);
+                else if (key==Key.F2)
+                    Ui.Err("Pehle purani purchase select karen, phir F2 dabayen.");
                 else if (key==Key.Escape) ShowNew();
-                else return key==Key.F12 || key==Key.F4 || key==Key.F6 || key==Key.F8 || (ctrl && key==Key.S);
+                else if (key==Key.F3 || key==Key.F8)
+                    Ui.Err("Pehle Nayi Purchase mein dawai select karen, phir " +
+                           (key==Key.F3 ? "F3 (edit)" : "F8 (purchase history)") + " dabayen.");
+                // F12/Ctrl+S khamoshi se nigal na len — wajah batayen.
+                else if (key==Key.F12 || (ctrl && key==Key.S))
+                    Ui.Err("Yahan save nahi hoga — Nayi Purchase mein purchase likh kar F12 / Ctrl+S dabayen, ya purani purchase Modify kholen.");
+                else if (key==Key.F4 || key==Key.F6)
+                    Ui.Err("Supplier / Paid sirf Nayi Purchase mein hain — purani purchase Modify kholen ya Nayi Purchase par jayen.");
+                else return false;
                 return true;
             }
             if (key==Key.F12 || (ctrl && key==Key.S)) Save();
+            else if (key==Key.F3) EditSelectedMedicine();
             else if (key==Key.F4) _supplierCombo.Focus();
             else if (key==Key.F6) { _paid.Focus(); _paid.SelectAll(); }
-            else if (key==Key.F8) { if (_active!=null) Dialogs.PurchaseRateHistory(_active.Med.Id,_active.Med.Name); }
+            else if (key==Key.F8)
+            {
+                Medicine med = _search.HighlightedMedicine;
+                if (med!=null) Dialogs.MedicineRateHistory(med.Id,med.Name);
+                else if (_active!=null) Dialogs.MedicineRateHistory(_active.Med.Id,_active.Med.Name);
+                else Ui.Err("Pehle dawai select karen (search list ya purchase ki row), phir F8 dabayen.");
+            }
             else if (key==Key.F2) { if (_lines.Count>0) FocusQty(_active??_lines[0]); }
             else if (key==Key.Escape && _supplierCombo.IsDropDownOpen) _supplierCombo.IsDropDownOpen=false;
             else if (key==Key.Escape && _search.IsKeyboardFocusWithin) _search.Clear();
             else return false;
             return true;
+        }
+
+
+        // ---- Hold Invoice (SeaSoft): adhoori purchase mehfooz ----
+        private void HoldInvoice()
+        {
+            if (_saving) return;
+            if (_editPurchaseId != 0)
+            { Ui.Err("Purani purchase MODIFY ho rahi hai — pehle Modify Save ya Cancel Edit karen, phir Hold karen."); return; }
+            if (_lines.Count == 0)
+            { Ui.Err("Hold ke liye pehle dawai shamil karen."); _search.FocusSearch(); return; }
+            decimal wholeCheck, paidCheck;
+            if (_wholeDisc.Text.Trim().Length > 0 &&
+                (!Money.TryParse(_wholeDisc.Text, out wholeCheck) || wholeCheck < 0m || wholeCheck > 100m))
+            { BadPurchaseInput(_wholeDisc, "Poori purchase discount 0 se 100% ke andar likhen."); return; }
+            if (_paid.Text.Trim().Length > 0 &&
+                (!Money.TryParse(_paid.Text, out paidCheck) || paidCheck < 0m))
+            { BadPurchaseInput(_paid, "Paid sahi amount likhen."); return; }
+            var lines = new List<PurchaseLine>();
+            foreach (var vm in _lines)
+            {
+                int q; decimal d;
+                foreach (var field in new[] { vm.Packs, vm.FreePacks })
+                    if (field.Text.Trim() != "" && (!int.TryParse(field.Text, out q) || q < 0))
+                    { BadPurchaseInput(field, "Dabba quantity sahi likhen."); return; }
+                if (vm.QtyBox.Text.Trim().Length > 0 &&
+                    (!int.TryParse(vm.QtyBox.Text.Trim(), out q) || q < 0))
+                { BadPurchaseInput(vm.QtyBox, vm.Med.Name + ": QTY sahi number likhen."); return; }
+                if (vm.FreeBox.Text.Trim().Length > 0 &&
+                    (!int.TryParse(vm.FreeBox.Text.Trim(), out q) || q < 0))
+                { BadPurchaseInput(vm.FreeBox, vm.Med.Name + ": BONUS sahi number likhen."); return; }
+                if (vm.CostBox.Text.Trim().Length > 0 &&
+                    (!Money.TryParse(vm.CostBox.Text, out d) || d < 0m))
+                { BadPurchaseInput(vm.CostBox, vm.Med.Name + ": TP RATE sahi likhen."); return; }
+                foreach (var field in new[] { vm.DiscBox, vm.Disc2Box, vm.GstBox })
+                    if (field.Text.Trim().Length > 0 &&
+                        (!Money.TryParse(field.Text, out d) || d < 0m || d > 100m))
+                    { BadPurchaseInput(field, vm.Med.Name + ": Discount/GST 0 se 100% ke andar likhen."); return; }
+                DateTime? expiry;
+                if (!ExpiryEntry.TryRead(vm.Exp.Text, out expiry))
+                { BadPurchaseInput(vm.Exp, "Expiry MM/YY likhen."); return; }
+                lines.Add(new PurchaseLine
+                {
+                    MedicineId = vm.Med.Id, Name = vm.Med.Name, Pack = vm.Med.Pack,
+                    ProductCode = !string.IsNullOrWhiteSpace(vm.Med.Code)
+                        ? vm.Med.Code.Trim() : vm.Med.Id.ToString(),
+                    Qty = LineVm.Count(vm.Packs), ExtraLoose = vm.Qty,
+                    IsBox = true, FreeQty = LineVm.Count(vm.FreePacks),
+                    FreeLooseQty = vm.FreeQty, UnitsPerPack = vm.PackSize,
+                    CostRate = vm.CostDisplay,
+                    DiscountPct = vm.DiscPct, DiscountPct2 = vm.DiscPct2,
+                    GstPct = vm.GstPct,
+                    BatchNo = vm.BatchBox != null &&
+                        !string.IsNullOrWhiteSpace(vm.BatchBox.Text)
+                        ? vm.BatchBox.Text.Trim() : null,
+                    Expiry = expiry
+                });
+            }
+            var supplierId = SelectedSupplierId();
+            if (!supplierId.HasValue && (_supplierCombo.Text ?? "").Trim().Length > 0)
+            { Ui.Err("Supplier list se chunen ya naam khaali chhor kar Hold karen — sirf likha naam hold mein save nahi hoga."); _supplierCombo.Focus(); return; }
+            try
+            {
+                long id = App.Db.SavePurchaseHold(_holdId,
+                    supplierId.HasValue ? supplierId.Value : 0, lines,
+                    Ui.ParseDec(_paid.Text),
+                    Math.Max(0m, Math.Min(100m, Ui.ParseDec(_wholeDisc.Text))),
+                    _docNo.Text.Trim(),
+                    _docDate.SelectedDate.HasValue
+                        ? _docDate.SelectedDate.Value.Date : (DateTime?)null);
+                ClearForm();
+                // Hold ho gayi to auto-recovery wali copy bhi khatam.
+                App.Db.SetSetting(RecoveryKey, "");
+                ShowHold();
+                Ui.Info("Purchase Hold #" + id + " par rakh di gayi. Stock/khata nahi badla — Hold Invoices se Open karke mukammal karen.");
+            }
+            catch (Exception ex) { Ui.Err(ex); }
+        }
+
+        private void OpenHold(long holdId)
+        {
+            if (_lines.Count > 0 &&
+                !Ui.Confirm("Purchase form mein items hain jo save nahi hue. Hold invoice kholen? (mojooda items khatam ho jayenge)"))
+                return;
+            try
+            {
+                var hold = App.Db.GetPurchaseHold(holdId);
+                if (hold == null) { Ui.Err("Hold invoice nahi mili."); RefreshHold(); return; }
+                foreach (var line in hold.Lines)
+                    if (App.Db.GetMedicine(line.MedicineId) == null)
+                    { Ui.Err("Dawai record missing hai. Hold invoice nahi khul sakti."); return; }
+                if (_editPurchaseId == 0 && _holdId == 0 && _lines.Count > 0)
+                    App.Db.SetSetting(RecoveryKey, "");
+                _recoveryTimer.Stop();
+                _loadingEdit = true;
+                _lines.Clear(); _removedUndo.Clear(); _removedRedo.Clear();
+                _batch.Text = "";
+                _expiry.Clear();
+                foreach (var l in hold.Lines)
+                {
+                    var med = App.Db.GetMedicine(l.MedicineId);
+                    _lines.Add(new LineVm
+                    {
+                        Med = med,
+                        PackSize = Math.Max(1, l.UnitsPerPack),
+                        StartQty = (l.ExtraLoose + (l.IsBox ? 0 : l.Qty)).ToString(),
+                        StartPacks = l.IsBox ? l.Qty.ToString() : "",
+                        StartFree = (l.FreeLooseQty + (l.IsBox ? 0 : l.FreeQty)).ToString(),
+                        StartFreePacks = l.IsBox ? l.FreeQty.ToString() : "",
+                        StartDisc = l.DiscountPct > 0 ? Ui.DecText(l.DiscountPct) : "",
+                        StartDisc2 = l.DiscountPct2 > 0 ? Ui.DecText(l.DiscountPct2) : "",
+                        StartGst = l.GstPct > 0 ? Ui.DecText(l.GstPct) : "",
+                        StartCost = Ui.DecText4(l.IsBox ? l.CostRate
+                            : l.CostRate * Math.Max(1, l.UnitsPerPack)),
+                        StartBatch = l.BatchNo ?? "", StartExpiry = l.Expiry,
+                        BatchTouched = true, ExpiryTouched = true
+                    });
+                }
+                _editPurchaseId = 0;
+                _holdId = hold.Id;
+                _docNo.Text = hold.DocNo ?? "";
+                _docDate.SelectedDate = hold.DocDate;
+                if (hold.SupplierId > 0) LoadSuppliers(hold.SupplierId);
+                else { _supplierCombo.SelectedItem = null; _supplierCombo.Text = ""; }
+                _wholeDisc.Text = hold.DiscountPct > 0 ? Ui.DecText(hold.DiscountPct) : "";
+                _paid.Text = Ui.DecText(hold.Paid);
+                _loadingEdit = false;
+                _saveBtn.Content = "Save Purchase";
+                _cancelEditBtn.Content = "Cancel Hold";
+                _cancelEditBtn.Visibility = Visibility.Visible;
+                ShowNew();
+                RebuildRows();
+                Recalc();
+                SetStatus("Hold #" + hold.Id + " khul gayi — mukammal karke Save Purchase dabayen, hold khud khatam ho jayegi. Dobara Hold dabayen to yehi hold update hogi.", false);
+            }
+            catch (Exception ex) { _loadingEdit = false; Ui.Err(ex); }
+        }
+
+        private void DeleteHold(PurchaseHoldRecord hold)
+        {
+            if (hold == null) return;
+            if (!Ui.Confirm("Hold #" + hold.Id + " (" + Ui.Rs(hold.Total) +
+                            ") delete karen? Stock/khata par koi asar nahi hoga."))
+                return;
+            try
+            {
+                App.Db.DeletePurchaseHold(hold.Id);
+                if (_holdId == hold.Id) ClearForm();
+                Ui.Info("Hold #" + hold.Id + " delete ho gayi.");
+                RefreshHold();
+            }
+            catch (Exception ex) { Ui.Err(ex); }
         }
 
         private void Recalc()
@@ -802,7 +1283,7 @@ namespace Pharmacy.App.Views
                 if (!ExpiryEntry.TryRead(vm.Exp.Text,out expiry))
                 { BadPurchaseInput(vm.Exp, "Expiry MM/YY likhen."); return; }
                 if (vm.Qty == 0 && vm.FreeQty == 0 && LineVm.Count(vm.Packs) == 0 && LineVm.Count(vm.FreePacks) == 0)
-                { BadPurchaseInput(vm.QtyBox, "Quantity likhen ya row remove karen."); return; }
+                { BadPurchaseInput(vm.Packs, "Quantity likhen ya row remove karen."); return; }
                 lines.Add(new PurchaseLine
                 {
                     MedicineId = vm.Med.Id,
@@ -855,16 +1336,25 @@ namespace Pharmacy.App.Views
             try
             {
                 decimal wholePct = Math.Max(0m, Math.Min(100m, Ui.ParseDec(_wholeDisc.Text)));
+                string docNo = _docNo.Text.Trim();
+                DateTime? docDate = _docDate.SelectedDate.HasValue
+                    ? _docDate.SelectedDate.Value.Date : (DateTime?)null;
                 if (_editPurchaseId != 0)
                 {
                     App.Db.UpdatePurchase(_editPurchaseId, supplierId.Value, lines,
-                        Ui.ParseDec(_paid.Text), wholePct);
+                        Ui.ParseDec(_paid.Text), wholePct, 0m, docNo, docDate);
                     Ui.Info("Purchase #" + _editPurchaseId + " modify ho gayi. Stock adjust ho gaya.");
                 }
                 else
                 {
-                    App.Db.RecordPurchase(supplierId.Value, lines,
-                        Ui.ParseDec(_paid.Text), wholePct, 0m, RecoveryKey);
+                    // Hold se khuli purchase: hold delete bhi
+                    // purchase wali transaction mein (atomic).
+                    if (_holdId > 0)
+                        App.Db.RecordPurchaseFromHold(_holdId, supplierId.Value, lines,
+                            Ui.ParseDec(_paid.Text), wholePct, 0m, RecoveryKey, docNo, docDate);
+                    else
+                        App.Db.RecordPurchase(supplierId.Value, lines,
+                            Ui.ParseDec(_paid.Text), wholePct, 0m, RecoveryKey, docNo, docDate);
                     Ui.Info("Purchase save ho gayi. Stock barh gaya.");
                 }
                 ClearForm();
@@ -914,6 +1404,15 @@ namespace Pharmacy.App.Views
                         delegate(object vm) { var v = vm as SupplierVm; if (v != null) Pay(v.S); }),
                     new Ui.RowAction("Delete", "DangerBtn",
                         delegate(object vm) { var v = vm as SupplierVm; if (v != null) Delete(v.S); })));
+            _grid.PreviewKeyDown += delegate(object s2, KeyEventArgs e)
+            {
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                {
+                    var v = _grid.SelectedItem as SupplierVm;
+                    if (v != null) Edit(v.S);
+                    e.Handled = true;
+                }
+            };
             Ui.SearchToGrid(_search, _grid);
             _host = ViewKit.ListHost(_grid,
                 "Abhi koi supplier nahi hai",
@@ -1037,7 +1536,7 @@ namespace Pharmacy.App.Views
             };
             _grid.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Enter)
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
                 {
                     var vm = _grid.SelectedItem as PartyVm;
                     if (vm != null) ViewLedger(vm.P);
@@ -1107,7 +1606,8 @@ namespace Pharmacy.App.Views
             close.Click += delegate { dialog.DialogResult = false; };
             dialog.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape || e.Key == Key.Enter)
+                if (e.Key == Key.Escape ||
+                    (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e)))
                 { dialog.DialogResult = false; e.Handled = true; }
             };
             dialog.Loaded += delegate { close.Focus(); };
@@ -1241,6 +1741,17 @@ namespace Pharmacy.App.Views
             download.Click += delegate { OpenDownloadDialog(); };
             DockPanel.SetDock(download, Dock.Right);
             toolbar.Children.Add(download);
+            if (App.IsAdmin)
+            {
+                var cash = Ui.Btn("Cash In / Expense", "OutlineBtn");
+                cash.MinHeight = 42;
+                cash.FontSize = 15;
+                cash.Margin = new Thickness(0, 0, 10, 0);
+                cash.ToolTip = "Cash In, Cash Out aur Expense (kharcha) likhen — Net Profit mein shamil hoga.";
+                cash.Click += delegate { OpenCashDialog(); };
+                DockPanel.SetDock(cash, Dock.Right);
+                toolbar.Children.Add(cash);
+            }
 
             var left = new StackPanel { Orientation = Orientation.Horizontal };
             AddFilterBtn(left, "today", "Today");
@@ -1273,7 +1784,9 @@ namespace Pharmacy.App.Views
             page.Children.Add(_rangeRow);
 
             // Summary cards — compact, ek line mein.
-            _periodLabel = Ui.T("", 14, true, Ui.Ink);
+            // Lambi line (period + Cash In/Out/Expense) NoWrap mein
+            // right se kat jati thi — wrap + tooltip.
+            _periodLabel = Ui.T("", 14, true, Ui.Ink, true);
             _periodLabel.Margin = new Thickness(2, 0, 0, 8);
             DockPanel.SetDock(_periodLabel, Dock.Top);
             page.Children.Add(_periodLabel);
@@ -1285,7 +1798,7 @@ namespace Pharmacy.App.Views
             int ci = 0;
             cards.Children.Add(SummaryCard("Sales", out _cardSales, ci++, cardCount));
             cards.Children.Add(SummaryCard("Bills", out _cardBills, ci++, cardCount));
-            if (App.IsAdmin) cards.Children.Add(SummaryCard("Profit (Munafa)", out _cardProfit, ci++, cardCount));
+            if (App.IsAdmin) cards.Children.Add(SummaryCard("Net Profit (Munafa)", out _cardProfit, ci++, cardCount));
             cards.Children.Add(SummaryCard("Returns", out _cardReturns, ci++, cardCount));
             DockPanel.SetDock(cards, Dock.Top);
             page.Children.Add(cards);
@@ -1309,7 +1822,8 @@ namespace Pharmacy.App.Views
             _grid.MouseDoubleClick += delegate { ViewDay(_grid.SelectedItem as ReportVm); };
             _grid.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Enter) { ViewDay(_grid.SelectedItem as ReportVm); e.Handled = true; }
+                if (e.Key == Key.Enter && !Ui.EnterOnFocusedButton(e))
+                { ViewDay(_grid.SelectedItem as ReportVm); e.Handled = true; }
             };
             Ui.SearchToGrid(_search, _grid);
             _host = ViewKit.ListHost(_grid,
@@ -1318,6 +1832,7 @@ namespace Pharmacy.App.Views
             page.Children.Add(_host);
 
             Content = page;
+            Ui.AttachArrowNav(page);
             UpdateFilterUi();
         }
 
@@ -1397,6 +1912,17 @@ namespace Pharmacy.App.Views
 
         public void Refresh() { Show(); }
 
+        // Voice: "poore hafte ki reports dikhao" — period
+        // wahi lage jo bola gaya (today/week/month).
+        public void SetPeriod(string period)
+        {
+            if (period != "today" && period != "week" &&
+                period != "month" && period != "custom") return;
+            _period = period;
+            UpdateFilterUi();
+            Show();
+        }
+
         private void Show()
         {
             try
@@ -1416,7 +1942,13 @@ namespace Pharmacy.App.Views
                 }
                 _allRows = new List<ReportVm>();
                 foreach (var d in _report.Days) _allRows.Add(new ReportVm(d));
-                _periodLabel.Text = _report.PeriodLabel;
+                _periodLabel.Text = _report.PeriodLabel +
+                    (App.IsAdmin
+                        ? "    ·    Cash In " + Ui.Rs(_report.CashIn) +
+                          "    ·    Cash Out " + Ui.Rs(_report.CashOut) +
+                          "    ·    Expense " + Ui.Rs(_report.Expense)
+                        : "");
+                _periodLabel.ToolTip = _periodLabel.Text;
                 SetCards(_report);
                 ApplySearch();
             }
@@ -1427,7 +1959,7 @@ namespace Pharmacy.App.Views
         {
             _cardSales.Text = r == null ? "—" : Ui.Rs(r.Sales);
             _cardBills.Text = r == null ? "—" : r.Bills.ToString();
-            if (_cardProfit != null) _cardProfit.Text = r == null ? "—" : Ui.Rs(r.Profit);
+            if (_cardProfit != null) _cardProfit.Text = r == null ? "—" : Ui.Rs(r.NetProfit);
             _cardReturns.Text = r == null ? "—" : Ui.Rs(r.ReturnsAmount);
         }
 
@@ -1448,6 +1980,124 @@ namespace Pharmacy.App.Views
                 q.Length > 0 ? "Search se koi din nahi mila" : "Is period mein koi sale nahi hui",
                 q.Length > 0 ? "Date dobara likhen."
                     : "Period badal kar dekhen, ya Download se purani report nikaalen.");
+        }
+
+
+        // ---- Cash book: Cash In / Cash Out / Expense (SeaSoft Accounts) ----
+        private void OpenCashDialog()
+        {
+            var panel = new DockPanel { Margin = new Thickness(22, 18, 22, 18) };
+            var head = Ui.Col(
+                Ui.T("Cash In / Cash Out / Expense", 20, true, Ui.Ink),
+                Ui.T("Doosri aamdani, cash payment aur kharcha yahan likhen. Net Profit = sale profit + Cash In − Cash Out − Expense.",
+                    13.5, false, Ui.Muted, true));
+            head.Margin = new Thickness(0, 0, 0, 12);
+            DockPanel.SetDock(head, Dock.Top);
+            panel.Children.Add(head);
+
+            DataGrid grid = null;
+            Action load = delegate
+            {
+                try
+                {
+                    var vms = new List<CashEntryVm>();
+                    foreach (var e in App.Db.ListCashEntries(200)) vms.Add(new CashEntryVm(e));
+                    grid.ItemsSource = vms;
+                    if (vms.Count > 0) grid.SelectedIndex = 0;
+                }
+                catch (Exception ex) { Ui.Err(ex); }
+            };
+            Action<CashEntryVm> deleteEntry = delegate(CashEntryVm vm)
+            {
+                if (vm == null) return;
+                if (!Ui.Confirm(vm.KindText + " " + Ui.Rs(vm.E.Amount) +
+                        " (" + vm.DateText + ") delete karen?")) return;
+                try { App.Db.DeleteCashEntry(vm.E.Id); load(); Show(); }
+                catch (Exception ex) { Ui.Err(ex); }
+            };
+            grid = Ui.Grid(
+                Ui.Col("Date", "DateText", 126),
+                Ui.Col("Qisam", "KindText", 110),
+                Ui.Col("Tafseel (Note)", "NoteText", 0),
+                Ui.Col("Amount", "AmountText", 140, null, true),
+                Ui.ActionsCol(96,
+                    new Ui.RowAction("Delete", "DangerBtn",
+                        delegate(object vm) { deleteEntry(vm as CashEntryVm); })));
+            var card = Ui.Card(grid, 6);
+            card.Background = Ui.Mint50;
+
+            var btnRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Margin = new Thickness(0, 14, 0, 0)
+            };
+            foreach (var opt in new[]
+            {
+                new[] { "CashIn", "+ Cash In" },
+                new[] { "CashOut", "− Cash Out" },
+                new[] { "Expense", "− Expense" }
+            })
+            {
+                string kind = opt[0];
+                var b = Ui.Btn(opt[1], kind == "CashIn" ? "PrimaryBtn" : "OutlineBtn");
+                b.MinHeight = 44;
+                b.Margin = new Thickness(0, 0, 10, 0);
+                b.Click += delegate
+                {
+                    string title = kind == "CashIn" ? "Cash In"
+                        : kind == "CashOut" ? "Cash Out" : "Expense";
+                    var values = Dialogs.Ask(title, title + " Save Karen",
+                        new DialogField("Amount (Rs) *", ""),
+                        new DialogField("Tafseel (Note)", ""),
+                        new DialogField("Date (dd/MM/yyyy)",
+                            DateTime.Today.ToString("dd/MM/yyyy")));
+                    if (values == null) return;
+                    decimal amount = Ui.ParseDec(values[0]);
+                    if (amount <= 0m) { Ui.Err("Amount likhen (0 se zyada)."); return; }
+                    DateTime date;
+                    if (!DateTime.TryParseExact(values[2].Trim(),
+                            new[] { "dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd" },
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out date))
+                    { Ui.Err("Date dd/MM/yyyy ki tarah likhen — masalan 15/12/2026."); return; }
+                    try
+                    {
+                        App.Db.AddCashEntry(kind, amount, values[1], App.UserName, date);
+                        load();
+                        Show();
+                    }
+                    catch (Exception ex) { Ui.Err(ex); }
+                };
+                btnRow.Children.Add(b);
+            }
+            var close = Ui.Btn("Band Karen (Esc)", "GhostBtn");
+            close.MinHeight = 44;
+            btnRow.Children.Add(close);
+            DockPanel.SetDock(btnRow, Dock.Bottom);
+            panel.Children.Add(btnRow);
+            panel.Children.Add(card);
+
+            var dialog = Ui.MakeDialog("Cash In / Expense — MOOSApro", panel, 860, 560);
+            dialog.MaxHeight = SystemParameters.WorkArea.Height - 16;
+            dialog.ResizeMode = ResizeMode.NoResize;
+            close.Click += delegate { dialog.DialogResult = false; };
+            dialog.PreviewKeyDown += delegate(object sender, KeyEventArgs e)
+            {
+                if (e.Key == Key.Escape) { dialog.DialogResult = false; e.Handled = true; }
+                // Delete sirf jab grid par focus ho — button par honay
+                // par peeche wali row delete na ho jaye.
+                else if (e.Key == Key.Delete && grid.IsKeyboardFocusWithin)
+                {
+                    deleteEntry(grid.SelectedItem as CashEntryVm);
+                    e.Handled = true;
+                }
+            };
+            // Double-click = delete nahi (baqi screens par double-click
+            // kholta hai; yahan edit nahi hai, is liye kuch nahi —
+            // delete sirf Delete button / Delete key se, confirm ke sath).
+            dialog.Loaded += delegate { load(); grid.Focus(); };
+            dialog.ShowDialog();
+            Show();
         }
 
         // ---- Ek Download button: period chunen, neeche format ----
@@ -1536,7 +2186,7 @@ namespace Pharmacy.App.Views
                 return r;
             };
 
-            var formats = new StackPanel { Orientation = Orientation.Horizontal };
+            var formats = new WrapPanel();
             var pdf = Ui.Btn("⬇ PDF");
             pdf.MinHeight = 44; pdf.FontSize = 16;
             pdf.Margin = new Thickness(0, 0, 10, 0);
@@ -1579,6 +2229,10 @@ namespace Pharmacy.App.Views
                 };
                 formats.Children.Add(share);
             }
+            var closeBtn = Ui.Btn("Band Karen (Esc)", "GhostBtn");
+            closeBtn.MinHeight = 44; closeBtn.FontSize = 15;
+            closeBtn.Click += delegate { dialog.DialogResult = false; };
+            formats.Children.Add(closeBtn);
             panel.Children.Add(formats);
             if (OsDetect.ShareAvailable)
             {
@@ -1597,7 +2251,9 @@ namespace Pharmacy.App.Views
             });
             dialog.PreviewKeyDown += delegate(object s, KeyEventArgs e)
             {
-                if (e.Key == Key.Escape) { dialog.DialogResult = false; e.Handled = true; }
+                // Date dropdown khula ho to Esc pehle wahi band kare.
+                if (e.Key == Key.Escape && Ui.CloseOpenDropDown(e)) { e.Handled = true; }
+                else if (e.Key == Key.Escape) { dialog.DialogResult = false; e.Handled = true; }
             };
             refreshChips();
             dialog.ShowDialog();
@@ -1634,7 +2290,9 @@ namespace Pharmacy.App.Views
                 var head = Ui.Col(
                     Ui.T(r.PeriodLabel, 20, true, Ui.Ink),
                     Ui.T("Bills: " + r.Bills + "     Sales: " + Ui.Rs(r.Sales) +
-                         (App.IsAdmin ? "     Profit: " + Ui.Rs(r.Profit) : "") +
+                         (App.IsAdmin ? "     Net Profit: " + Ui.Rs(r.NetProfit) +
+                             "  (Cash In " + Ui.Rs(r.CashIn) + " · Cash Out " + Ui.Rs(r.CashOut) +
+                             " · Expense " + Ui.Rs(r.Expense) + ")" : "") +
                          "     Returns: " + Ui.Rs(r.ReturnsAmount),
                         14.5, true, Ui.Ink, true));
                 head.Margin = new Thickness(0, 0, 0, 12);
@@ -2414,7 +3072,7 @@ namespace Pharmacy.App.Views
                 "stock aur khata mehfooz rahega." +
                 (duplicates > 0
                     ? "\nFile mein " + duplicates.ToString("#,##0") +
-                      " duplicate rows hain (ek hi dawai do dafa) — aakhri row ka rate lagega, baqi skip hongi."
+                      " duplicate rows hain (ek hi dawai do dafa) — aakhri row ka rate lagega."
                     : ""), 13.5, false, Ui.Muted, true));
 
             if (_previewProblems.Problems.Count > 0)
@@ -2890,33 +3548,89 @@ namespace Pharmacy.App.Views
             // Right: admin password + license.
             var right = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
             var passPanel = new StackPanel();
-            var current = new PasswordBox { MinHeight = 38 };
-            var next = new PasswordBox { MinHeight = 38 };
-            var confirm = new PasswordBox { MinHeight = 38 };
-            passPanel.Children.Add(Ui.Field("Mojooda password", current));
-            passPanel.Children.Add(Ui.Field("Naya password", next));
-            passPanel.Children.Add(Ui.Field("Naya password dobara", confirm));
-            var change = Ui.Btn("Password Badlen", "OutlineBtn");
-            change.MinHeight = 44;
-            change.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-            change.Margin = new Thickness(0, 6, 0, 0);
-            change.Click += delegate
+            Button change = null;
+            // Password on/off par sirf ye card dobara banta hai —
+            // Settings ke baqi khaanon mein likha hua na uray.
+            Action buildPassPanel = null;
+            buildPassPanel = delegate
             {
-                try
+                passPanel.Children.Clear();
+                bool passwordOn = App.Db.AdminPasswordEnabled;
+                var status = Ui.T(passwordOn
+                    ? "Admin password laga hai — login par manga jayega."
+                    : "Admin password khatam hai — Admin login par password nahi manga jayega.",
+                    14.5, true, passwordOn ? Ui.Ink : Ui.Red, true);
+                status.Margin = new Thickness(0, 0, 0, 10);
+                passPanel.Children.Add(status);
+
+                var current = new PasswordBox { MinHeight = 38 };
+                var next = new PasswordBox { MinHeight = 38 };
+                var confirm = new PasswordBox { MinHeight = 38 };
+                if (passwordOn)
+                    passPanel.Children.Add(Ui.Field("Mojooda password", current));
+                passPanel.Children.Add(Ui.Field("Naya password", next));
+                passPanel.Children.Add(Ui.Field("Naya password dobara", confirm));
+
+                change = Ui.Btn(passwordOn ? "Password Badlen" : "Password Lagayen",
+                    "OutlineBtn");
+                change.MinHeight = 44;
+                change.Click += delegate
                 {
-                    if (!App.Db.CheckAdminPassword(current.Password))
-                    { Ui.Err("Mojooda password ghalat hai."); return; }
-                    if (next.Password.Length < 4)
-                    { Ui.Err("Naya password kam az kam 4 harf ka rakhen."); return; }
-                    if (next.Password != confirm.Password)
-                    { Ui.Err("Dono naye password aik jaise nahi hain."); return; }
-                    App.Db.SetAdminPassword(next.Password);
-                    current.Password = ""; next.Password = ""; confirm.Password = "";
-                    Ui.Info("Admin password badal gaya ✓");
+                    try
+                    {
+                        if (passwordOn && !App.Db.CheckAdminPassword(current.Password))
+                        { Ui.Err("Mojooda password ghalat hai."); return; }
+                        if (next.Password.Length < 4)
+                        { Ui.Err("Naya password kam az kam 4 harf ka rakhen."); return; }
+                        if (next.Password != confirm.Password)
+                        { Ui.Err("Dono naye password aik jaise nahi hain."); return; }
+                        App.Db.SetAdminPassword(next.Password);
+                        if (passwordOn)
+                        {
+                            current.Password = ""; next.Password = ""; confirm.Password = "";
+                            Ui.Info("Admin password badal gaya ✓");
+                        }
+                        else
+                        {
+                            buildPassPanel();
+                            Ui.Info("Admin password lag gaya ✓\nAb Admin login par password manga jayega.");
+                        }
+                    }
+                    catch (Exception ex) { Ui.Err(ex); }
+                };
+
+                var buttonRow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Margin = new Thickness(0, 6, 0, 0)
+                };
+                buttonRow.Children.Add(change);
+                if (passwordOn)
+                {
+                    var remove = Ui.Btn("Password Khatam Karen", "GhostBtn");
+                    remove.MinHeight = 44;
+                    remove.Margin = new Thickness(8, 0, 0, 0);
+                    remove.Click += delegate
+                    {
+                        try
+                        {
+                            if (!App.Db.CheckAdminPassword(current.Password))
+                            { Ui.Err("Password khatam karne ke liye pehle mojooda password likhen."); return; }
+                            if (!Ui.Confirm("Admin password khatam karen?\n\n" +
+                                "Is ke baad Admin login par password nahi manga jayega. " +
+                                "Dobara lagana ho to yahin Settings se naya password laga sakte hain."))
+                                return;
+                            App.Db.DisableAdminPassword(current.Password);
+                            buildPassPanel();
+                            Ui.Info("Admin password khatam ho gaya ✓\nAb Admin login par password nahi manga jayega.");
+                        }
+                        catch (Exception ex) { Ui.Err(ex); }
+                    };
+                    buttonRow.Children.Add(remove);
                 }
-                catch (Exception ex) { Ui.Err(ex); }
+                passPanel.Children.Add(buttonRow);
             };
-            passPanel.Children.Add(change);
+            buildPassPanel();
             right.Children.Add(SectionCard("Admin Password", null, passPanel));
 
             var licPanel = new StackPanel();
@@ -2954,6 +3668,32 @@ namespace Pharmacy.App.Views
             var licCard = SectionCard("License / Activation", null, licPanel);
             licCard.Margin = new Thickness(0, 12, 0, 0);
             right.Children.Add(licCard);
+
+            // Koi masla ho to rabta yahin se milega; Copy se number
+            // seedha WhatsApp/call mein lagaya ja sakta hai.
+            var contactPanel = new StackPanel();
+            var contactRow = new DockPanel();
+            var copyContact = Ui.Btn("Copy", "GhostBtn");
+            copyContact.MinHeight = 38;
+            copyContact.Click += delegate
+            {
+                try
+                {
+                    Clipboard.SetText(App.SupportPhone);
+                    Ui.Info("Contact number copy ho gaya:\n" + App.SupportPhone);
+                }
+                catch (Exception ex) { Ui.Err(ex); }
+            };
+            DockPanel.SetDock(copyContact, Dock.Right);
+            contactRow.Children.Add(copyContact);
+            contactRow.Children.Add(Ui.Col(
+                Ui.T("Koi masla ho to is number par rabta karen", 12.5, true, Ui.Muted),
+                Ui.T(App.SupportPhone, 19, true, Ui.Ink)));
+            contactPanel.Children.Add(contactRow);
+            var contactCard = SectionCard("Contact Us", null, contactPanel);
+            contactCard.Margin = new Thickness(0, 12, 0, 0);
+            right.Children.Add(contactCard);
+
             Grid.SetColumn(right, 1);
             grid.Children.Add(right);
 

@@ -137,10 +137,16 @@ namespace Pharmacy.Core
                 int units = 1; int u;
                 if (int.TryParse(Get(row, map, "units"), out u) && u > 0) units = u;
                 string pack = Get(row, map, "pack");
-                if (string.IsNullOrWhiteSpace(pack) && units > 1) pack = "Pack x" + units;
-                decimal retail = Dec(row, map, "retail"), wholesale = Dec(row, map, "wholesale"), cost = Dec(row, map, "cost");
-                if (wholesale == 0m && retail > 0m) wholesale = Money.Round(retail * 0.85m);
-                if (cost == 0m && wholesale > 0m) cost = wholesale;
+                // Pack/TP/cost ka andaza yahan NAHI lagta: file mein
+                // column na ho to value 0/khaali rehti hai taake
+                // rates-only import mojooda dawai ki asal TP/cost/
+                // pack na udaye. Andaza sirf nayi dawai par
+                // ImportMedicines mein lagta hai. Negative rate
+                // file ki ghalti hai — 0 (nahi diya) samjhen, poori
+                // import na ruke.
+                decimal retail = Math.Max(0m, Dec(row, map, "retail")),
+                    wholesale = Math.Max(0m, Dec(row, map, "wholesale")),
+                    cost = Math.Max(0m, Dec(row, map, "cost"));
                 list.Add(new Medicine
                 {
                     Code = string.IsNullOrEmpty(code) ? null : code,
@@ -154,7 +160,7 @@ namespace Pharmacy.Core
                     RetailRate = retail, WholesaleRate = wholesale, CostRate = cost,
                     Barcode = Get(row, map, "barcode"),
                     ItemGroup = Get(row, map, "group"),
-                    SalesTaxPerUnit = Dec(row, map, "salestax"),
+                    SalesTaxPerUnit = Math.Max(0m, Dec(row, map, "salestax")),
                     // Default Discount/GST % — file mein hon to
                     // set ho jayen, 0-100 se bahir ho to 0.
                     DiscountPct = Math.Max(0m, Math.Min(100m, Dec(row, map, "discount"))),
